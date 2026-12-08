@@ -8,6 +8,42 @@ import { LanguageSwitch } from "./language-switch";
 import { OfflineBanner } from "./app/offline-banner";
 import { Logo } from "./logo";
 
+/**
+ * Is a portal member signed in on this browser? Read locally from the Supabase
+ * session cookie (no request to the server), loaded only after the page is up,
+ * so public pages stay light. Signing in or out anywhere updates it.
+ */
+function usePortalSession() {
+  const [signedIn, setSignedIn] = useState(false);
+  useEffect(() => {
+    // no Supabase session cookie: nothing to load
+    if (!document.cookie.includes("auth-token")) return;
+    let unsub: (() => void) | undefined;
+    let cancelled = false;
+    import("@/lib/supabase/browser").then(async ({ supabaseBrowser }) => {
+      const auth = supabaseBrowser().auth;
+      const { data } = await auth.getSession();
+      if (cancelled) return;
+      setSignedIn(!!data.session);
+      unsub = auth.onAuthStateChange((_e, session) => setSignedIn(!!session)).data.subscription.unsubscribe;
+    });
+    return () => {
+      cancelled = true;
+      unsub?.();
+    };
+  }, []);
+  return signedIn;
+}
+
+const DashboardIcon = ({ className = "size-[18px]" }: { className?: string }) => (
+  <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <rect x="3" y="3" width="7" height="9" rx="1.5" />
+    <rect x="14" y="3" width="7" height="5" rx="1.5" />
+    <rect x="14" y="12" width="7" height="9" rx="1.5" />
+    <rect x="3" y="16" width="7" height="5" rx="1.5" />
+  </svg>
+);
+
 export function Navbar() {
   const [scrolled, setScrolled] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -44,9 +80,10 @@ export function Navbar() {
   }, [menuOpen]);
 
   const t = useCopy(NAV_COPY);
+  const signedIn = usePortalSession();
   const ui = useCopy({
-    en: { home: "AFKO home", open: "Open menu", close: "Close menu", main: "Main" },
-    fr: { home: "Accueil AFKO", open: "Ouvrir le menu", close: "Fermer le menu", main: "Principal" },
+    en: { home: "AFKO home", open: "Open menu", close: "Close menu", main: "Main", dashboard: "Dashboard", backToPortal: "Back to your portal dashboard" },
+    fr: { home: "Accueil AFKO", open: "Ouvrir le menu", close: "Fermer le menu", main: "Principal", dashboard: "Tableau de bord", backToPortal: "Retour au tableau de bord du portail" },
   });
   const NAV_LINKS = navLinks(t);
 
@@ -115,6 +152,18 @@ export function Navbar() {
             <span className="hidden lg:inline-flex">
               <LanguageSwitch />
             </span>
+            {signedIn && (
+              <Link
+                href="/portal"
+                onClick={closeAll}
+                title={ui.backToPortal}
+                aria-label={ui.backToPortal}
+                className="inline-flex min-h-11 items-center gap-2 rounded-full border border-mint/60 bg-indigo px-3.5 text-[0.9rem] font-semibold text-mint shadow-[0_0_18px_-6px_rgb(160_255_159/0.8)] transition-colors hover:bg-mint hover:text-charcoal sm:px-4"
+              >
+                <DashboardIcon />
+                <span>{ui.dashboard}</span>
+              </Link>
+            )}
             <a href={ROUTES.reportCase} className="btn btn-primary hidden !min-h-11 !px-5 sm:inline-flex">
               {t.reportCase}
             </a>
@@ -137,6 +186,12 @@ export function Navbar() {
       {/* Mobile full-screen panel (outside the header so position: fixed is not trapped by its blur) */}
       {menuOpen && (
         <div id="mobile-menu" className="fixed inset-0 z-40 overflow-y-auto bg-charcoal px-5 pb-10 pt-24 lg:hidden">
+          {signedIn && (
+            <Link href="/portal" onClick={closeAll} className="mb-5 flex items-center gap-3 rounded-2xl border border-mint/40 bg-indigo px-4 py-3.5 font-semibold text-mint">
+              <DashboardIcon className="size-5" />
+              {ui.backToPortal}
+            </Link>
+          )}
           <ul className="flex flex-col gap-1">
             {NAV_LINKS.map((link) =>
               "children" in link ? (
