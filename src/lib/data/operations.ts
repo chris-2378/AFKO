@@ -42,7 +42,7 @@ export type OpsEvent = {
   proposedLevel: "green" | "yellow" | "red" | null;
   /** Simulation only: the simulator's true epicentre and the errors against it (FR-ORG-06). */
   truth: { lat: number; lon: number; errorKm: number; timingErrorS: number | null } | null;
-  droneTask: { title: string; reason: string; partner: string; center: { lat: number; lon: number }; semiMajorKm: number; semiMinorKm: number; bearingDeg: number } | null;
+  droneTask: { title: string; trigger: "issued" | "proposed" | "confirmed"; reason: string; partner: string; center: { lat: number; lon: number }; semiMajorKm: number; semiMinorKm: number; bearingDeg: number } | null;
 };
 
 export type OperationsMapData = {
@@ -263,7 +263,7 @@ export async function getOperationsMapData(): Promise<OperationsMapData> {
       .gte("t_latest", new Date(now - 24 * 3_600_000).toISOString())
       .limit(3000),
     db.from("settings").select("value").eq("key", "sim_truth").maybeSingle(),
-    db.from("alerts").select("event_id,status").in("status", ["proposed", "approved"]),
+    db.from("alerts").select("event_id,status,level").in("status", ["proposed", "approved"]),
   ]);
   for (const r of [sens, evs, heat]) if (r.error) throw new Error(r.error.message);
 
@@ -319,6 +319,7 @@ export async function getOperationsMapData(): Promise<OperationsMapData> {
       // match the simulator's truth by time (within 3 minutes) and place (within 20 km)
       const t = truths.find((x) => Math.abs(Date.parse(x.time) - origin) < 3 * 60_000 && distanceKm(x.lat, x.lon, e.lat!, e.lon!) < 20);
       const confirmed = e.status === "Confirmed felt event";
+      const alert = (alerts.data ?? []).filter((a) => a.event_id === e.id).sort((a, b) => Number(b.status === "approved") - Number(a.status === "approved"))[0];
       return {
         id: e.id,
         minutesAgo: Math.round(Math.max(0, (now - origin) / 60_000)),
@@ -357,11 +358,15 @@ export async function getOperationsMapData(): Promise<OperationsMapData> {
         truth: t
           ? { lat: t.lat, lon: t.lon, errorKm: r2(distanceKm(t.lat, t.lon, e.lat!, e.lon!)), timingErrorS: typeof b.originMs === "number" ? r2(Math.abs(b.originMs - Date.parse(t.time)) / 1000) : null }
           : null,
-        // FR-ALR-06: propose a survey of the oval for confirmed events (task card only)
-        droneTask: confirmed
+        // FR-ALR-06: a survey card is issued with a Watch/Danger alert (proposed or approved),
+        // or for a confirmed event; it is a suggestion for licensed partners only
+        droneTask: alert || confirmed
           ? {
               title: `Survey ${e.area ?? "the event area"} for fresh rockfall or ground cracks`,
-              reason: `Confirmed felt event, confidence ${e.confidence.toFixed(2)}`,
+              trigger: alert ? (alert.status === "approved" ? "issued" : "proposed") : "confirmed",
+              reason: alert
+                ? `${alert.level === "red" ? "Danger" : "Watch"} alert ${alert.status === "approved" ? "approved" : "proposed, waiting for an approver"}; confidence ${e.confidence.toFixed(2)}`
+                : `Confirmed felt event, confidence ${e.confidence.toFixed(2)}`,
               partner: "Licensed drone partner (to be assigned)",
               center: { lat: e.lat!, lon: e.lon! },
               semiMajorKm: Math.max(1, e.semi_major_km ?? 2),

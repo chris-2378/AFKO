@@ -190,10 +190,20 @@ export function OperationsExplorer({ data }: { data: OperationsMapData }) {
           {/* Drone task (FR-ALR-06, FR-ORG-13) */}
           {ev?.droneTask && (
             <Card>
-              <p className="text-[0.75rem] font-bold uppercase tracking-[0.08em] text-forest">Drone task card (suggestion only)</p>
+              <p className="text-[0.75rem] font-bold uppercase tracking-[0.08em] text-forest">
+                Drone task card ·{" "}
+                {ev.droneTask.trigger === "issued" ? "issued with the alert" : ev.droneTask.trigger === "proposed" ? "ready if the alert is approved" : "suggestion"}
+              </p>
               <p className="mt-1 font-bold text-charcoal">{ev.droneTask.title}</p>
               <p className="mt-1 text-[0.88rem] text-slate">{ev.droneTask.reason}.</p>
-              <p className="text-[0.88rem] text-slate">{ev.droneTask.partner}. AFKO does not fly drones and gives no flight plan: the area below is where a survey could help.</p>
+              <p className="mt-2 text-[0.88rem] text-slate">
+                Optional, for the responding organisation: a drone can reach slopes and roads teams cannot reach safely, take photos and video of
+                cracks, rockfall and damage, and show which roads are open, saving hours of ground survey.
+              </p>
+              <p className="mt-2 text-[0.88rem] text-slate">
+                {ev.droneTask.partner}. AFKO does not fly drones and gives no flight plan: the area on the map is where a survey could help. The
+                organisation decides whether to use it.
+              </p>
               <p className="mt-2 text-[0.8rem] font-semibold text-charcoal">Before any flight (Order 157/PM):</p>
               <ul className="mt-1 list-disc pl-5 text-[0.8rem] text-slate">
                 <li>certified drone operator</li>

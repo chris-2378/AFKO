@@ -68,3 +68,43 @@ self.addEventListener("fetch", (event) => {
     );
   }
 });
+
+// FR-ALR-04: approved alerts arrive as phone notifications, even with the page closed.
+// The last one is kept so the cases page can show it with no connection.
+self.addEventListener("push", (event) => {
+  let a = {};
+  try {
+    a = event.data ? event.data.json() : {};
+  } catch {
+    a = { title: "AFKO", body: event.data ? event.data.text() : "" };
+  }
+  const title = a.title || "AFKO alert";
+  event.waitUntil(
+    Promise.all([
+      self.registration.showNotification(title, {
+        body: a.body || "Open AFKO for details.",
+        tag: a.tag || "afko-alert",
+        renotify: true,
+        requireInteraction: a.level === "red",
+        icon: "/icons/icon-192.png",
+        badge: "/icons/icon-192.png",
+        vibrate: a.level === "red" ? [400, 200, 400, 200, 400] : [200, 100, 200],
+        data: { url: a.url || "/cases" },
+      }),
+      caches.open(CACHE).then((c) =>
+        c.put("/__afko/last-alert", new Response(JSON.stringify({ ...a, receivedAt: new Date().toISOString() }), { headers: { "content-type": "application/json" } })),
+      ),
+    ]),
+  );
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const url = event.notification.data?.url || "/cases";
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => {
+      const open = list.find((c) => new URL(c.url).pathname === url);
+      return open ? open.focus() : self.clients.openWindow(url);
+    }),
+  );
+});

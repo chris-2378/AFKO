@@ -4,6 +4,7 @@ import { Footer } from "@/components/footer";
 import { Navbar } from "@/components/navbar";
 import { ReportForm } from "@/components/report/report-form";
 import { SafetyPanel } from "@/components/report/safety-panel";
+import { AlertNotifications } from "@/components/app/alert-notifications";
 import { ShakeSensor } from "@/components/report/shake-sensor";
 
 export const metadata: Metadata = {
@@ -23,7 +24,10 @@ export default function ReportPage() {
               <ReportForm />
               <ShakeSensor />
             </div>
-            <SafetyPanel />
+            <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-6">
+              <SafetyPanel />
+              <AlertNotifications />
+            </div>
           </div>
         </section>
       </main>

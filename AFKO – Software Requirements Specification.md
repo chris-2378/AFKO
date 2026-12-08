@@ -1,6 +1,6 @@
 # AFKO – Software Requirements Specification
 
-Multi-Source Seismic & Volcanic Monitoring for Mount Cameroon · Version 1.1 (hackathon prototype, as built) · Dec 8, 2026 · @Agile Developer
+Multi-Source Seismic & Volcanic Monitoring for Mount Cameroon · Version 1.2 (hackathon prototype, as built) · Dec 8, 2026 · @Agile Developer
 
 ## 1. Introduction
 
@@ -210,7 +210,7 @@ AFKO has 9 groups of functional requirements. Each has an ID and a tag: \[P\] is
 | FR-ALR-01 | Propose an alert level (Green, Yellow or Red) from each event's status, confidence and intensity | P |
 | FR-ALR-02 | Publish a level only when an approver taps "Approve and send"; "Hold" requires a reason | P |
 | FR-ALR-03 | Until approval, show the public "Expert review required. Official warning not issued." | P |
-| FR-ALR-04 | Deliver an approved level to the public app, by SMS to subscribers and to chiefs and community relays, who reply to confirm receipt | P |
+| FR-ALR-04 | Deliver an approved level to the public app, as a phone notification (Web Push) to phones that turned alerts on for an affected quarter, by SMS to subscribers and to chiefs and community relays, who reply to confirm receipt | P |
 | FR-ALR-05 | Record every proposal, approval, hold and change in an audit log | P |
 | FR-ALR-06 | Propose a drone survey task only for a Confirmed event, or an Unverified one supported by a seismoscope | P (task card only) |
 | FR-ALR-07 | Plan, track and log drone flights through licensed partners | F |
@@ -561,6 +561,7 @@ All settings in the right-hand column are edited by the super admin on the Organ
 | `POST /api/reports/media` | Outbox, after the text is sent | Photo (200 KB or less, up to 2) or voice note (60 s or less). Checked against the report's device hash. Stored in the private `report-media` bucket; organisations see them through 15-minute links |
 | `POST /api/shakes` | Shaking sensor on the report page | Phone motion summary. One per device per 10 minutes |
 | `POST /api/rumours` | Public "check a rumour" form | Rate-limited |
+| `POST, DELETE /api/push` | *Alerts on this phone* card (cases and report pages) | Saves or removes a browser's Web Push subscription for one quarter (no account, no phone number). Approved alerts are pushed to the subscribed quarters; Danger goes to every quarter, with high urgency, and stays on screen. Needs the VAPID keys |
 | `POST /api/ingest` | Partners, gateways, the simulator | Needs `INGEST_API_KEY`. Sources: sensors, station, seismoscope (JSON or CSV), report, phone\_shake, fire, truth (simulator answer key). Up to 2,000 items per call |
 | `POST /api/sms/inbound`, `/api/sms/delivery`, `/api/ussd` | Africa's Talking | The URL carries `SMS_WEBHOOK_TOKEN` |
 | `GET, POST /lite` | Basic browsers | Light mode: one HTML page with no JavaScript, about 5 KB. The form posts back to the same address |
@@ -601,11 +602,12 @@ Sign-in is by email and password or Google, for existing members only. There is 
 
 ### 10.6 Offline, low bandwidth and low battery
 
-- **Outbox:** each report is saved in IndexedDB with its own ID and UTC time before anything is sent, and retried every 30 seconds and whenever the connection returns. Photos and voice notes follow the text and are retried separately.
+- **Outbox:** each report is saved in IndexedDB with its own ID and UTC time before anything is sent, and retried every 30 seconds and whenever the connection returns, from any AFKO page (not only the report page). Photos and voice notes follow the text and are retried separately.
 - **Cached pages:** the service worker keeps the last copy of the public pages; the offline map of Fako can be saved from the cases page.
 - **Relay box:** any phone can export its unsent reports as a file that carries a SHA-256 hash and the device ID (NFR-SEC-08); an organisation imports it at `/portal/relay`, and reports already received are skipped.
 - **Light mode:** `/lite`, about 5 KB, no JavaScript, works on any browser.
 - **Low battery (below 20%, not charging):** the outbox retries every 2 minutes instead of 30 seconds, the shaking sensor switches off, and live pages fall back to refreshing every 2 minutes.
+- **Last alert offline:** a phone with alerts turned on keeps the last alert it received; it stays in the notification tray and on the *Alerts on this phone* card with no connection.
 - **SMS and USSD** need no data at all (4.9).
 
 ### 10.7 Security and privacy as built
@@ -669,6 +671,8 @@ Sign-in is by email and password or Google, for existing members only. There is 
 ### 10.10 Known limits and set-up still needed
 
 - **Real SMS sending** works on the live site through the Africa's Talking sandbox (`AT_API_KEY` is set in Vercel). A local copy without the key records deliveries as "Not sent", and nothing else breaks. Moving to real phones needs a production Africa's Talking account and sender ID.
+- **Phone notifications** need `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` and `VAPID_SUBJECT` in Vercel. Without them the *Alerts on this phone* card says notifications are not available and points to SMS. On iPhone the site must first be added to the home screen.
+- **Drone task card:** issued with a proposed or approved Watch/Danger alert, or for a confirmed event. A suggestion card for licensed partners only (FR-ALR-06); flights stay future work (FR-ALR-07).
 - **`CRON_SECRET`** in Vercel enables the daily clean-up route; without it the clean-up still runs once a day when a report arrives.
 - **Contact email and phone** on the site are placeholders (`src/lib/constants.ts`).
 - **Demo data:** the organisations and their verdicts are demo accounts and placeholders, marked "(demo account)"; no real partner agreement exists. Station positions come from the demo scenario.

@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import type { MapRef } from "react-map-gl/maplibre";
 import { Confidence } from "@/components/app/confidence";
 import { SaveOfflineMap } from "@/components/map/save-offline-map";
+import { AlertNotifications } from "@/components/app/alert-notifications";
 import type { QuarterCluster } from "@/components/map/public-cases-map";
 import type { PublicMapData } from "@/lib/data/public";
 import { PUBLIC_STYLE_OPTIONS, type AfkoOnlineMapStyleName } from "@/lib/map/map-config";
@@ -186,6 +187,11 @@ export function CasesExplorer({ data }: { data: PublicMapData }) {
           </div>
           <SaveOfflineMap />
         </aside>
+      </div>
+
+      {/* FR-ALR-04: phone notifications for approved alerts */}
+      <div className="mt-6 max-w-[560px]">
+        <AlertNotifications />
       </div>
 
       {/* Recent events (FR-PUB-02) */}
