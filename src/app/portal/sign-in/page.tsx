@@ -23,6 +23,16 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
         <PageHeader title="Organisation sign-in" intro="For partner organisations: analysts, approvers, communications officers and seismoscope custodians." />
         <section className="bg-paper px-5 pb-24 pt-8 md:pt-12">
           <div className="mx-auto max-w-[440px]">
+            {error === "google" && (
+              <p role="alert" className="mb-4 rounded-xl bg-error/8 px-4 py-3 text-sm font-medium text-error">
+                Google sign-in did not complete. Try again, or sign in with your email and password.
+              </p>
+            )}
+            {error === "no-access" && (
+              <p role="alert" className="mb-4 rounded-xl bg-error/8 px-4 py-3 text-sm font-medium text-error">
+                That Google account has no access to the AFKO portal. Use the Google account with the email your organisation admin invited, or ask them for an invitation.
+              </p>
+            )}
             {error === "email-link" && (
               <p role="alert" className="mb-4 rounded-xl bg-error/8 px-4 py-3 text-sm font-medium text-error">
                 That email link is expired or invalid. Request a new link and try again.

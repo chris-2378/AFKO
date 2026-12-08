@@ -68,6 +68,9 @@ test("authentication callbacks use the local development origin and portal-only 
     assert.equal(callback.searchParams.get("next"), "/portal/set-password");
     assert.throws(() => authCallbackUrl("https://outside.example/portal"));
     assert.throws(() => authCallbackUrl("/news"));
+    // Google sign-in returns to the portal home
+    assert.equal(new URL(authCallbackUrl("/portal")).searchParams.get("next"), "/portal");
+    assert.throws(() => authCallbackUrl("/portalx"));
   });
 });
 

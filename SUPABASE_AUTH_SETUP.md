@@ -1,6 +1,6 @@
 # Supabase authentication setup
 
-AFKO currently supports email/password sign-in, email invitations, and password recovery. Public sign-up is disabled. Google sign-in is shown as a disabled placeholder and must remain disabled until the hosted domain is ready.
+AFKO supports email/password sign-in, Google sign-in for existing members, email invitations, and password recovery. Public sign-up is disabled.
 
 ## Application URL
 
@@ -17,7 +17,10 @@ In **Authentication → Sign In / Providers**:
 
 1. Keep **Email** enabled and require email confirmation.
 2. Set the minimum password length to at least 12 characters.
-3. Keep Google disabled for now.
+3. Enable Google with the OAuth client from Google Cloud Console. Its authorised redirect URI is `https://<project-ref>.supabase.co/auth/v1/callback`.
+4. Turn off **Allow new users to sign up**. Invitations still work, and a Google account that was never invited is refused instead of creating an account.
+
+Google sign-in only opens the portal for an account that already has an AFKO profile. Supabase links a Google login to the existing account with the same verified email, so members keep their roles. Anyone else is signed out and sees "no access"; if Google sign-in had just created an account for them, it is deleted.
 
 In **Authentication → URL Configuration**:
 
@@ -60,7 +63,7 @@ The existing super-admin account was provisioned already. Use **Forgot password?
 4. As super admin, create a partner organisation with a first-admin email. Confirm that admin receives an invitation, sets a password, and can sign in with only the assigned organisation role.
 5. Confirm the new member's pending-email status clears after accepting the invite.
 
-The Google button should remain disabled during these checks.
+6. Sign in with Google using a member's email and confirm the same roles appear. Sign in with a Google account that was never invited and confirm it is refused.
 
 ## Role-based portal acceptance
 

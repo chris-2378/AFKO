@@ -51,6 +51,32 @@ export async function signIn(_: FormState, fd: FormData): Promise<FormState> {
   redirect(next.startsWith("/portal") && !next.startsWith("//") ? next : "/portal");
 }
 
+/**
+ * Google sign-in for existing members only. Supabase sends the browser back to
+ * /auth/callback with a one-time code; the callback refuses anyone without an
+ * AFKO profile, so a Google account alone never opens the portal.
+ */
+export async function signInWithGoogle(fd: FormData) {
+  const requested = str(fd, "next");
+  const next = requested.startsWith("/portal") && !requested.startsWith("//") ? requested : "/portal";
+  let redirectTo: string;
+  try {
+    redirectTo = authCallbackUrl(next);
+  } catch (error) {
+    console.error("[auth google]", error instanceof Error ? error.message : "Bad callback URL.");
+    redirect("/portal/sign-in?error=google");
+  }
+  const { data, error } = await (await supabaseSession()).auth.signInWithOAuth({
+    provider: "google",
+    options: { redirectTo, queryParams: { prompt: "select_account" } },
+  });
+  if (error || !data.url) {
+    console.error("[auth google]", error?.code ?? "No authorisation URL.");
+    redirect("/portal/sign-in?error=google");
+  }
+  redirect(data.url);
+}
+
 export async function requestPasswordReset(_: FormState, fd: FormData): Promise<FormState> {
   const email = str(fd, "email").toLowerCase();
   if (!EMAIL.test(email)) return { error: "Enter a valid email address." };

@@ -18,7 +18,8 @@ export function appOrigin(): string {
 export function authCallbackUrl(nextPath: string): string {
   const origin = appOrigin();
   const destination = new URL(nextPath, origin);
-  if (destination.origin !== origin || !destination.pathname.startsWith("/portal/")) {
+  const inPortal = destination.pathname === "/portal" || destination.pathname.startsWith("/portal/");
+  if (destination.origin !== origin || !inPortal) {
     throw new Error("Authentication email redirect must stay within the portal.");
   }
 
