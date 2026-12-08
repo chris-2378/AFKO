@@ -3,7 +3,7 @@
  * The offline Fako map file is stored separately by the page (afko-offline-map-v1). */
 const CACHE = "afko-pages-v1";
 const KEEP = [CACHE, "afko-offline-map-v1"];
-const PRECACHE = ["/report", "/cases", "/manifest.webmanifest", "/icons/icon-192.png"];
+const PRECACHE = ["/", "/report", "/cases", "/manifest.webmanifest", "/icons/icon-192.png"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE).then((c) => c.addAll(PRECACHE)).then(() => self.skipWaiting()));
@@ -85,15 +85,19 @@ self.addEventListener("push", (event) => {
         body: a.body || "Open AFKO for details.",
         tag: a.tag || "afko-alert",
         renotify: true,
-        requireInteraction: a.level === "red",
+        // staff alerts and Danger stay on screen until the person taps them
+        requireInteraction: a.level === "red" || a.audience === "staff",
         icon: "/icons/icon-192.png",
         badge: "/icons/icon-192.png",
         vibrate: a.level === "red" ? [400, 200, 400, 200, 400] : [200, 100, 200],
         data: { url: a.url || "/cases" },
       }),
-      caches.open(CACHE).then((c) =>
-        c.put("/__afko/last-alert", new Response(JSON.stringify({ ...a, receivedAt: new Date().toISOString() }), { headers: { "content-type": "application/json" } })),
-      ),
+      // the public "last alert received" card shows public alerts only, not staff messages
+      a.audience === "staff"
+        ? Promise.resolve()
+        : caches.open(CACHE).then((c) =>
+            c.put("/__afko/last-alert", new Response(JSON.stringify({ ...a, receivedAt: new Date().toISOString() }), { headers: { "content-type": "application/json" } })),
+          ),
     ]),
   );
 });
@@ -103,8 +107,10 @@ self.addEventListener("notificationclick", (event) => {
   const url = event.notification.data?.url || "/cases";
   event.waitUntil(
     self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => {
-      const open = list.find((c) => new URL(c.url).pathname === url);
-      return open ? open.focus() : self.clients.openWindow(url);
+      const target = new URL(url, self.location.origin);
+      const open = list.find((c) => new URL(c.url).pathname === target.pathname);
+      if (open) return open.navigate(target.href).then((c) => (c || open).focus()).catch(() => open.focus());
+      return self.clients.openWindow(target.href);
     }),
   );
 });

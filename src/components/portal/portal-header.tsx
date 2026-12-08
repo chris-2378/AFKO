@@ -5,7 +5,7 @@ import { PageHeader } from "@/components/app/page-header";
 import { ActiveTabRow } from "./active-tab";
 import { can, type Member } from "@/lib/auth/roles";
 
-type Section = "overview" | "map" | "responder" | "alerts" | "findings" | "news" | "sms" | "sensors" | "relay" | "members" | "admin";
+type Section = "overview" | "map" | "responder" | "alerts" | "findings" | "news" | "sms" | "sensors" | "relay" | "members" | "admin" | "notifications";
 
 /** Portal page header: title, who is signed in, and only the sections this member can open. */
 export function PortalHeader({ member, current, title, intro, children }: { member: Member; current: Section; title: string; intro?: string; children?: ReactNode }) {
@@ -16,6 +16,7 @@ export function PortalHeader({ member, current, title, intro, children }: { memb
     { id: "alerts", label: "Alerts", href: "/portal/alerts", show: can(member, "decide_alerts") || can(member, "view_map") },
     { id: "findings", label: "Verdicts", href: "/portal/findings", show: can(member, "publish_verdict") || can(member, "view_map") },
     { id: "news", label: "News and rumours", href: "/portal/news", show: can(member, "publish_news") },
+    { id: "notifications", label: "Staff alerts", href: "/portal/notifications", show: true },
     { id: "sms", label: "SMS", href: "/portal/sms", show: can(member, "view_sms") },
     { id: "sensors", label: "Sensors", href: "/portal/sensors", show: can(member, "view_sensors") },
     { id: "relay", label: "Relay import", href: "/portal/relay", show: can(member, "import_relay") },

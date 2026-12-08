@@ -1,5 +1,6 @@
 "use client";
 
+import { SummitKeyRow } from "@/components/map/summit";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRef, useState, type ReactNode } from "react";
@@ -218,6 +219,12 @@ export function OperationsExplorer({ data }: { data: OperationsMapData }) {
               >
                 Show area on map
               </button>
+              <Link
+                href={`/portal/notifications?event=${ev.id}&kind=drone`}
+                className="mt-3 ml-4 inline-flex text-sm font-semibold text-indigo underline underline-offset-2"
+              >
+                Send to a responder
+              </Link>
             </Card>
           )}
         </aside>
@@ -267,6 +274,7 @@ function Legend() {
   const row = "flex items-center gap-2";
   return (
     <div className="pointer-events-none absolute bottom-10 left-3 hidden rounded-2xl bg-white/95 px-3.5 py-3 text-[0.75rem] text-charcoal shadow-[0_6px_18px_-10px_rgb(30_30_30/0.5)] sm:block">
+      <SummitKeyRow className="mb-1" />
       <p className={row}>
         <svg viewBox="0 0 20 18" className="h-3.5 w-4" aria-hidden="true">
           <path d="M10 1 19 17H1Z" fill="#222a5e" />

@@ -214,6 +214,9 @@ AFKO has 9 groups of functional requirements. Each has an ID and a tag: \[P\] is
 | FR-ALR-05 | Record every proposal, approval, hold and change in an audit log | P |
 | FR-ALR-06 | Propose a drone survey task only for a Confirmed event, or an Unverified one supported by a seismoscope | P (task card only) |
 | FR-ALR-07 | Plan, track and log drone flights through licensed partners | F |
+| FR-ALR-08 | Staff alerts: the AFKO operator, or an analyst or admin of an organisation that sees combined data, sends a reasoned notification to chosen portal members (`/portal/notifications`). It reaches every device they turned on, even with the app closed, and goes by SMS to their backup number when no device can be reached. Each send is logged with delivery and "seen" status | P |
+| FR-MAP-SUMMIT | Every map shows the Mount Cameroon summit with one fixed symbol (small fuchsia badge, white peak) that is always in the map key; off screen, the key points to it and brings it into view | P |
+| FR-OFF-01a | Installable app: an *Install AFKO* button (system prompt on Android, Chrome and Edge; Safari steps on iPhone); the AFKO logo and name on the home screen and the launch screen | P |
 
 ### 4.5 Public app (no login)
 

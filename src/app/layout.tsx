@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Gloock, Urbanist } from "next/font/google";
 import { ServiceWorker } from "@/components/app/service-worker";
+import { InstallApp } from "@/components/app/install-app";
 import { SITE } from "@/lib/constants";
 import { LangProvider } from "@/lib/i18n/client";
 import { getLang } from "@/lib/i18n/server";
@@ -20,6 +21,18 @@ const urbanist = Urbanist({
   variable: "--font-urbanist",
 });
 
+/** [image width, height, CSS width, CSS height, pixel ratio] of the launch images in /public/splash */
+const SPLASH = [
+  [1290, 2796, 430, 932, 3],
+  [1179, 2556, 393, 852, 3],
+  [1284, 2778, 428, 926, 3],
+  [1170, 2532, 390, 844, 3],
+  [1125, 2436, 375, 812, 3],
+  [1242, 2688, 414, 896, 3],
+  [828, 1792, 414, 896, 2],
+  [750, 1334, 375, 667, 2],
+] as const;
+
 export async function generateMetadata(): Promise<Metadata> {
   const fr = (await getLang()) === "fr";
   return {
@@ -27,7 +40,16 @@ export async function generateMetadata(): Promise<Metadata> {
     description: fr
       ? "Stations sismiques, sismoscopes et témoignages des habitants autour du Fako, réunis en un score de confiance clair pour que les autorités agissent plus vite."
       : SITE.description,
-    appleWebApp: { capable: true, title: SITE.name, statusBarStyle: "black-translucent" },
+    // iPhone: home-screen name, and the launch screen (logo with AFKO under it) per screen size
+    appleWebApp: {
+      capable: true,
+      title: SITE.name,
+      statusBarStyle: "black-translucent",
+      startupImage: SPLASH.map(([w, h, cw, ch, dpr]) => ({
+        url: `/splash/apple-splash-${w}x${h}.png`,
+        media: `(device-width: ${cw}px) and (device-height: ${ch}px) and (-webkit-device-pixel-ratio: ${dpr}) and (orientation: portrait)`,
+      })),
+    },
     icons: { apple: "/icons/apple-touch-icon.png" },
   };
 }
@@ -43,6 +65,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
       <body>
         <LangProvider initial={lang}>{children}</LangProvider>
         <ServiceWorker />
+        <InstallApp />
       </body>
     </html>
   );

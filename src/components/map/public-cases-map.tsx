@@ -75,7 +75,7 @@ export default function PublicCasesMap({ clusters, events, styleName, selectedId
   const dark = styleName === "dark" || styleName === "terrain";
 
   return (
-    <AfkoMap styleName={styleName} mapRef={mapRef} initialBounds={initialBounds} onClick={() => onSelect(null)}>
+    <AfkoMap styleName={styleName} mapRef={mapRef} initialBounds={initialBounds} onClick={() => onSelect(null)} summitKey="mobile">
       <Source id="report-heat" type="geojson" data={heat}>
         <Layer
           id="report-heat"

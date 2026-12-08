@@ -1,15 +1,16 @@
 "use client";
 
 import "maplibre-gl/dist/maplibre-gl.css";
-import { useEffect, useState, type ReactNode, type Ref } from "react";
+import { useEffect, useRef, useState, type ReactNode, type Ref } from "react";
 import Map, {
   AttributionControl,
+  Marker,
   NavigationControl,
   ScaleControl,
   type MapLayerMouseEvent,
   type MapRef,
 } from "react-map-gl/maplibre";
-import { setWorkerUrl, type StyleSpecification } from "maplibre-gl";
+import { setWorkerUrl, type Map as MaplibreMap, type StyleSpecification } from "maplibre-gl";
 import { useAfkoMapMode } from "@/hooks/use-online";
 import {
   AFKO_MAP_ATTRIBUTION,
@@ -20,6 +21,7 @@ import {
 } from "@/lib/map/map-config";
 import { loadCleanStyle } from "@/lib/map/clean-style";
 import { loadOfflineStyle } from "@/lib/map/offline-map";
+import { SUMMIT, SummitKeyRow, SummitSymbol } from "./summit";
 
 type AfkoMapProps = {
   styleName?: AfkoOnlineMapStyleName;
@@ -34,6 +36,8 @@ type AfkoMapProps = {
   /** shown over the map when offline and no Fako map is saved */
   offlineFallback?: ReactNode;
   className?: string;
+  /** small "Mount Cameroon summit" key: "always", or "mobile" when the page's own legend shows it on larger screens */
+  summitKey?: "always" | "mobile";
 };
 
 // Served from public/vendor (copied on dev/build), see scripts/copy-maplibre-worker.mjs.
@@ -54,6 +58,7 @@ export function AfkoMap({
   initialBounds,
   offlineFallback,
   className,
+  summitKey = "always",
 }: AfkoMapProps) {
   const mode = useAfkoMapMode();
   const [offline, setOffline] = useState<{ style: StyleSpecification | null; checked: boolean }>({ style: null, checked: false });
@@ -61,6 +66,15 @@ export function AfkoMap({
   // online style, cleaned of missing sprite images; falls back to the plain URL if that fails
   const styleUrl = AFKO_ONLINE_MAP_STYLES[styleName];
   const [online, setOnline] = useState<{ url: string; style: StyleSpecification | string } | null>(null);
+  // where the summit is relative to the view: null = on screen, else the screen angle towards it
+  const mapObj = useRef<MaplibreMap | null>(null);
+  const [summitAway, setSummitAway] = useState<number | null>(null);
+  const trackSummit = (map: MaplibreMap) => {
+    const pt = map.project([SUMMIT.lon, SUMMIT.lat]);
+    const { clientWidth: w, clientHeight: h } = map.getContainer();
+    const inside = pt.x >= 8 && pt.y >= 8 && pt.x <= w - 8 && pt.y <= h - 8;
+    setSummitAway(inside ? null : Math.round((Math.atan2(pt.y - h / 2, pt.x - w / 2) * 180) / Math.PI));
+  };
 
   useEffect(() => {
     if (mode === "offline") return;
@@ -98,7 +112,7 @@ export function AfkoMap({
   }
 
   return (
-    <div className={`size-full ${className ?? ""}`}>
+    <div className={`relative size-full ${className ?? ""}`}>
       <Map
         ref={mapRef}
         mapStyle={mode === "offline" && offline.style ? offline.style : (online?.style ?? styleUrl)}
@@ -118,10 +132,15 @@ export function AfkoMap({
         cooperativeGestures={false}
         interactiveLayerIds={interactiveLayerIds}
         onClick={onClick}
-        onMoveEnd={onMoveEnd}
+        onMoveEnd={(e) => {
+          trackSummit(e.target);
+          onMoveEnd?.();
+        }}
         onLoad={(e) => {
           // some OpenFreeMap styles name sprite images they do not ship (e.g. "wood-pattern" in Dark)
           const map = e.target;
+          mapObj.current = map;
+          trackSummit(map);
           map.setMissingStyleImageResolver((id) => {
             if (!map.hasImage(id)) map.addImage(id, { width: 1, height: 1, data: new Uint8Array(4) });
           });
@@ -131,8 +150,31 @@ export function AfkoMap({
         <AttributionControl compact customAttribution={AFKO_MAP_ATTRIBUTION} position="bottom-right" />
         <NavigationControl showCompass={false} position="bottom-right" />
         <ScaleControl position="bottom-left" unit="metric" />
+        {/* the summit on every map, drawn first so every other mark sits above it */}
+        <Marker longitude={SUMMIT.lon} latitude={SUMMIT.lat} anchor="center">
+          <span role="img" aria-label={`${SUMMIT.name}, 4,040 m`} title={`${SUMMIT.name} (4,040 m)`} className="pointer-events-auto block">
+            <SummitSymbol />
+          </span>
+        </Marker>
         {children}
       </Map>
+      {/* map key for the summit; off screen it points the way and a tap brings it into view */}
+      <button
+        type="button"
+        onClick={() => mapObj.current?.flyTo({ center: [SUMMIT.lon, SUMMIT.lat], zoom: Math.min(mapObj.current.getZoom(), 11.5), duration: 900 })}
+        aria-label={summitAway === null ? `${SUMMIT.name} (4,040 m) is shown on the map` : `Show ${SUMMIT.name} on the map`}
+        className={`absolute bottom-[4.25rem] left-3 z-[1] flex items-center gap-1.5 rounded-full bg-white/95 py-1 pl-1.5 pr-2.5 text-[0.72rem] font-semibold text-charcoal shadow-[0_6px_18px_-10px_rgb(30_30_30/0.5)] sm:bottom-9 ${summitKey === "mobile" ? (summitAway === null ? "sm:hidden" : "sm:bottom-auto sm:top-16") : ""}`}
+      >
+        <SummitKeyRow />
+        {summitAway !== null && (
+          <span className="flex items-center gap-1 border-l border-mist pl-1.5 text-[#8a0f78]">
+            <svg viewBox="0 0 16 16" className="size-3.5" style={{ transform: `rotate(${summitAway}deg)` }} aria-hidden="true">
+              <path d="M2 8h10M8.5 4.5 12 8l-3.5 3.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+            <span className="hidden min-[400px]:inline">tap to show</span>
+          </span>
+        )}
+      </button>
     </div>
   );
 }

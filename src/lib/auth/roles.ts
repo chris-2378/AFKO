@@ -62,7 +62,8 @@ export type Ability =
   | "view_sensors"
   | "manage_sensors"
   | "submit_seismoscope_readings"
-  | "import_relay";
+  | "import_relay"
+  | "notify_staff";
 
 /** What a member may do: their role AND their organisation's permission (both are needed). */
 export function can(m: Member, ability: Ability): boolean {
@@ -107,6 +108,9 @@ export function can(m: Member, ability: Ability): boolean {
     case "submit_seismoscope_readings":
       return has("custodian");
     case "import_relay":
+      return org.canViewCombined && (has("analyst") || has("org_admin"));
+    case "notify_staff":
+      // AFKO hands warnings to the right people; analysts and admins of organisations that see combined data may too
       return org.canViewCombined && (has("analyst") || has("org_admin"));
     case "super_admin":
       return false;

@@ -1,5 +1,6 @@
 "use client";
 
+import { SummitKeyRow } from "@/components/map/summit";
 import dynamic from "next/dynamic";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -243,6 +244,7 @@ function StatusPill({ status }: { status: "Confirmed" | "Under review" | "Not co
 function Legend() {
   return (
     <div className="pointer-events-none absolute bottom-9 left-3 hidden rounded-2xl bg-white/95 px-3.5 py-3 text-[0.78rem] text-charcoal shadow-[0_6px_18px_-10px_rgb(30_30_30/0.5)] sm:block">
+      <SummitKeyRow className="mb-1.5" />
       <p className="flex items-center gap-2">
         <span className="grid size-5 place-items-center rounded-full bg-indigo text-[0.6rem] font-bold text-white ring-2 ring-white">5</span>
         Reports in a neighbourhood

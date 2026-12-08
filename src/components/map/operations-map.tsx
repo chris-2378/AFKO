@@ -63,6 +63,7 @@ export default function OperationsMap({ data, event, visible, showTruth, mapRef 
   return (
     <AfkoMap
       styleName="operations"
+      summitKey="mobile"
       mapRef={mapRef}
       initialBounds={[8.98, 4.0, 9.37, 4.25]}
       onClick={() => setSelected(null)}

@@ -267,6 +267,23 @@ For Red, the advice is: "Move away from steep slopes and damaged buildings. Foll
 5. The responders' view refreshes automatically. The analyst map shows the event and the **drone task card** (section 9).
 6. The approver follows confirmations in `/portal/sms` and ends the alert when the authorities say it is over.
 
+### 5.4 Staff alerts: telling the right people directly
+
+Public warnings go to residents. **Staff alerts** go to named people in partner organisations, for example a MINAT responder who should check a road, or an organisation that could send a licensed drone.
+
+| Who | What they do | Where |
+|---|---|---|
+| **Any portal member** | Turns on alerts for each phone or computer they use (*Turn on alerts on this device*), and can add a backup phone number for SMS (stored encrypted). *Send me a test* checks that the device works. | `/portal/notifications` |
+| **Sender**: the AFKO operator, or an analyst or admin of an organisation allowed to see combined data | Ticks one or more people (grouped by organisation; each shows how many devices they turned on and whether they have an SMS number), chooses what it is about (situation, drone survey request, alert follow-up, test), links an event if useful, and writes **why** they are sending it. | `/portal/notifications`; the drone task card on the analyst map has a *Send to a responder* link that pre-fills the request |
+
+**Rules**
+
+1. The message is shown as a phone notification on **every device** the person turned on, **even when AFKO is closed**. It stays on screen until tapped.
+2. Tapping it opens the message in AFKO; the sender then sees **"Seen"** next to it.
+3. If **no device** can be reached (none turned on, or all failed), the message goes by **SMS** to the backup number. The sender can also tick *Also send by SMS* to send both.
+4. Today SMS goes through Africa's Talking (sandbox). In production, a mobile network partner such as MTN would carry it.
+5. Every send is recorded (who, to whom, why, how it was delivered, when it was seen) and written to the audit log. Members of suspended organisations receive nothing.
+
 ---
 
 ## 6. Working offline
@@ -281,6 +298,7 @@ AFKO is built for poor or no connection:
 | **Phone sensor offline** | Shaking summaries queue on the phone and are sent later. Late data is still fused (24-hour window for people). |
 | **Last alert offline** | A phone with alerts on keeps the last alert it received. It stays in the notification tray, and the *Alerts on this phone* card shows "Last alert received …" even with no connection. |
 | **No data at all** | SMS and USSD work on any phone. Relays carry alerts to people without phones. |
+| **Install as an app** | Every page shows an **Install AFKO** button at the bottom (Android, Chrome, Edge: one tap opens the install prompt; iPhone: it shows the two Safari steps, *Share* then *Add to Home Screen*). The installed app has the AFKO mountain logo and the name **AFKO** on the home screen, opens full screen, and starts on a dark screen with the logo and "AFKO" under it. "Not now" hides the button for 3 days. Inside the installed app the button never shows. |
 | **Slow network (2G)** | AFKO suggests the light page `/lite` (about 6 KB). The footer always links to it. |
 | **Low battery** | The battery saver slows refreshes and pauses the phone sensor. |
 
@@ -295,6 +313,7 @@ AFKO is built for poor or no connection:
   - safety advice (emergency numbers marked "Pending official approval")
   - *Alerts on this phone*
   - the list of the phone's own saved reports and their state
+- **Every map** marks the **Mount Cameroon summit (4,040 m)** with the same small fuchsia badge with a white peak, a colour and shape no other map mark uses. It is always in the map key. When the summit is off screen, the key shows an arrow pointing to it; tapping the key brings it into view.
 - **`/cases`:**
   - the public map (quarters, not exact points) and the level in force
   - recent events with confidence and status
@@ -412,6 +431,9 @@ The demo uses **simulated data**: a script plays stations, seismoscopes, phones 
 | **Speed** (`node scripts/bench-fusion.mjs`) | Developer | Scores 1,000 records | 42–96 ms (target under 2 s) |
 | **Offline, end to end** | Developer, with a real browser at phone size | 1. Save the offline map. 2. Cut the connection. 3. Open `/cases` (saved copy, map from the saved file). 4. File a report: it shows "Saved on phone". 5. Go to another page and reconnect. | The report was sent by itself **2.1 s** after reconnecting. **Pass** |
 | **Push alerts, end to end** | Developer, with a real browser | Turn on alerts for Molyko, then the approver approves a Watch covering Molyko | Notification "AFKO WATCH (yellow)" shown **4.1 s** after approval, while the page was in the background; *Last alert received* shown on the card. **Pass** (local build) |
+| **Staff alerts, end to end** | Developer, with a real browser at phone size | 1. The MINAT responder turns on alerts and sends a test. 2. The responder closes AFKO (no page open). 3. The operator ticks the responder and sends a drone survey request. 4. The responder opens the notification. | Notification "AFKO: drone survey request" with the reason shown **3–8 s** after sending, with AFKO closed; it stays until tapped; opening it marks it **Seen** for the sender. **Pass** (local build) |
+| **Installable app** | Developer | Chrome's own installability check on the home page; manifest read | Chrome offers the install prompt; name "AFKO", start page `/`, full screen, 3 icons. **Pass** |
+| **Mountain on every map** | Developer | `/cases`, the report location picker and the analyst map at 360 px and 1280 px | The summit marker shows on every map and in its key; when it is off screen the key shows an arrow and a tap brings it into view. **Pass** |
 | **Phone layout** | Developer | Every public and portal page at 360 px and 1280 px, checking for content wider than the screen and console errors | None |
 | **Roles** | Developer | Sign in as each demo role and open every portal page | Each role sees only its pages (e.g. the approver cannot open the responder view) |
 
@@ -422,6 +444,7 @@ The demo uses **simulated data**: a script plays stations, seismoscopes, phones 
 | **5-second test** | Someone outside the team | Show the home page for 5 seconds, then ask "What is this, and what would you do if you felt shaking?" | They can say what AFKO is and that they would report it |
 | **3G load time** | Team member | Chrome DevTools → Network → "Slow 3G", load the home page | Usable in under about 5 s |
 | **Contrast** | Team member | Check text colours with a contrast checker | All text at least 4.5 : 1 |
+| **Staff alert on a real phone** | Team member with a portal account | Install AFKO on an Android phone, sign in, `/portal/notifications` → *Turn on alerts on this device*, close the app; the operator sends them a staff alert | Notification arrives with the app closed; the operator sees "Seen" after it is opened |
 | **Real phone push** | Team member | On an Android phone, `/cases` → *Alerts on this phone* → Turn on; then have the approver approve a test alert | Notification arrives with the browser closed |
 | **SMS on a real phone** | Team member with a sandbox-registered number | Send `AFKO JOIN MOLYKO`, then have an alert approved | SMS received; replying OK marks it confirmed in `/portal/sms` |
 | **Free-tier usage** | Operator | Check the Supabase and Vercel dashboards after the demo | Within free limits |
