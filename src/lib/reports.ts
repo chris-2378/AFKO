@@ -15,7 +15,7 @@ export const REPORT_TYPE_LABEL = Object.fromEntries(REPORT_TYPES.map((t) => [t.i
 /** Felt intensity (MMI 1–12) in plain words. */
 export function intensityWord(mmi: number, lang: "en" | "fr" = "en") {
   const i = mmi < 2.5 ? 0 : mmi < 3.5 ? 1 : mmi < 4.5 ? 2 : mmi < 5.5 ? 3 : mmi < 6.5 ? 4 : 5;
-  return (lang === "fr" ? ["A peine ressentie", "Faible", "Légère", "Modérée", "Forte", "Très forte"] : ["Barely felt", "Weak", "Light", "Moderate", "Strong", "Very strong"])[i];
+  return (lang === "fr" ? ["À peine ressentie", "Faible", "Légère", "Modérée", "Forte", "Très forte"] : ["Barely felt", "Weak", "Light", "Moderate", "Strong", "Very strong"])[i];
 }
 
 export function timeAgo(minutes: number, lang: "en" | "fr" = "en") {

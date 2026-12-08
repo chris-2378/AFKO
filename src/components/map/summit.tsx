@@ -1,3 +1,7 @@
+"use client";
+
+import { useLang } from "@/lib/i18n/client";
+
 /**
  * Mount Cameroon summit: one symbol, the same on every AFKO map and in every map key.
  * A small fuchsia badge with a white peak, a colour and shape no other map mark uses,
@@ -17,11 +21,12 @@ export function SummitSymbol({ size = 18 }: { size?: number }) {
 
 /** The key row, identical in every legend. */
 export function SummitKeyRow({ className = "" }: { className?: string }) {
+  const fr = useLang().lang === "fr";
   return (
     <p className={`flex items-center gap-2 ${className}`}>
       <SummitSymbol size={16} />
       <span>
-        Mount Cameroon summit <span className="text-slate">(4,040 m)</span>
+        {fr ? "Sommet du mont Cameroun" : "Mount Cameroon summit"} <span className="text-slate">({fr ? "4 040 m" : "4,040 m"})</span>
       </span>
     </p>
   );

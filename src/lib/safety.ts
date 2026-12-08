@@ -21,6 +21,22 @@ export const SAFETY_GUIDANCE = [
 ] as const;
 
 export const EMERGENCY_CONTACTS = [
-  { label: "Police", number: "117" },
-  { label: "Fire brigade", number: "118" },
+  { label: "Police", labelFr: "Police", number: "117" },
+  { label: "Fire brigade", labelFr: "Sapeurs-pompiers", number: "118" },
+] as const;
+
+/** The same advice in French (same order as SAFETY_GUIDANCE). */
+export const SAFETY_GUIDANCE_FR = [
+  {
+    title: "Pendant la secousse",
+    points: ["Baissez-vous, protégez votre tête, tenez bon.", "Éloignez-vous des fenêtres et des meubles hauts.", "Dehors, éloignez-vous des murs, des pentes et des lignes électriques."],
+  },
+  {
+    title: "Après la secousse",
+    points: ["Attendez-vous à de petites répliques.", "Vérifiez les fuites de gaz et les murs abîmés avant de rentrer.", "Évitez les pentes raides : des pierres peuvent encore tomber."],
+  },
+  {
+    title: "Cendres ou gaz",
+    points: ["Restez à l’intérieur et fermez les fenêtres.", "Couvrez le nez et la bouche d’un linge humide.", "Le gaz s’accumule dans les creux : montez sur un terrain plus haut et dégagé."],
+  },
 ] as const;

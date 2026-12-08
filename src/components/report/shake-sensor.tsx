@@ -2,8 +2,10 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLowPower } from "@/hooks/use-low-power";
+import { useLang } from "@/lib/i18n/client";
 import { QUARTERS } from "@/lib/map/quarters";
 import { getDeviceId } from "@/lib/outbox";
+import { flushShakes as flush, readQueue, writeQueue, type Summary } from "@/lib/shake-queue";
 
 /**
  * FR-ING-09: while this page is open and the phone lies still, the motion sensor
@@ -11,38 +13,12 @@ import { getDeviceId } from "@/lib/outbox";
  * and it lasted at least a second, so a knock or a pick-up is ignored. Only a short
  * summary is sent (time, approximate place, peak, duration, confidence): never raw data.
  */
-type Summary = { id: string; device: string; at: string; peak_ms2: number; duration_s: number; confidence: number; quarter_id: string };
 type Phase = "off" | "settling" | "listening" | "unsupported" | "denied" | "paused";
 
-const QUEUE = "afko-shakes";
 const TRIGGER = 0.15; // m/s², about intensity IV
 const CALM_STD = 0.04;
 const END_QUIET_MS = 2000;
 const COOLDOWN_MS = 60_000;
-
-const readQueue = (): Summary[] => {
-  try {
-    return JSON.parse(localStorage.getItem(QUEUE) ?? "[]");
-  } catch {
-    return [];
-  }
-};
-const writeQueue = (q: Summary[]) => localStorage.setItem(QUEUE, JSON.stringify(q.slice(-20)));
-
-async function flush() {
-  const q = readQueue();
-  const left: Summary[] = [];
-  for (const s of q) {
-    try {
-      const res = await fetch("/api/shakes", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(s) });
-      if (res.status >= 500 || res.status === 429) left.push(s);
-    } catch {
-      left.push(s);
-    }
-  }
-  writeQueue(left);
-  return q.length - left.length;
-}
 
 export function ShakeSensor() {
   const [phase, setPhase] = useState<Phase>("off");
@@ -50,6 +26,7 @@ export function ShakeSensor() {
   const [last, setLast] = useState<{ at: string; peak: number; duration: number; sent: boolean } | null>(null);
   const [level, setLevel] = useState(0);
   const lowPower = useLowPower();
+  const fr = useLang().lang === "fr";
   const state = useRef({ window: [] as { t: number; m: number }[], calmSince: 0, episode: null as null | { start: number; last: number; peak: number; samples: number; calmBefore: boolean }, cooldownUntil: 0, prev: null as null | { x: number; y: number; z: number }, shownAt: 0 });
   const wake = useRef<{ release: () => Promise<void> } | null>(null);
 
@@ -170,18 +147,20 @@ export function ShakeSensor() {
         </span>
         <div className="min-w-0 flex-1">
           <h2 id="shake-title" className="text-[1.05rem] font-bold text-charcoal">
-            Shaking sensor <span className="font-medium text-slate">(optional)</span>
+            {fr ? "Capteur de secousses" : "Shaking sensor"} <span className="font-medium text-slate">{fr ? "(facultatif)" : "(optional)"}</span>
           </h2>
           <p className="mt-1 text-[0.9rem] leading-relaxed text-slate">
-            Leave this page open with the phone lying flat. If the ground shakes, your phone sends a short summary (when, roughly where, how strong, how long) to help confirm it. No sound, video or exact position is recorded.
+            {fr
+              ? "Laissez cette page ouverte, téléphone posé à plat. Si le sol tremble, le téléphone envoie un court résumé (quand, à peu près où, quelle force, combien de temps) pour aider à confirmer. Aucun son, aucune vidéo ni position exacte n’est enregistré. Sans réseau, le résumé est gardé et part plus tard."
+              : "Leave this page open with the phone lying flat. If the ground shakes, your phone sends a short summary (when, roughly where, how strong, how long) to help confirm it. No sound, video or exact position is recorded. With no network, the summary is kept and sent later."}
           </p>
         </div>
       </div>
 
       {!on && (
         <div className="mt-4 grid gap-2 sm:grid-cols-[1fr_auto]">
-          <select aria-label="Where is this phone?" value={quarter} onChange={(e) => setQuarter(e.target.value)} className="field-input !pl-4">
-            <option value="">Where is this phone? Choose a quarter</option>
+          <select aria-label={fr ? "Où est ce téléphone ?" : "Where is this phone?"} value={quarter} onChange={(e) => setQuarter(e.target.value)} className="field-input !pl-4">
+            <option value="">{fr ? "Où est ce téléphone ? Choisissez un quartier" : "Where is this phone? Choose a quarter"}</option>
             {QUARTERS.map((q) => (
               <option key={q.id} value={q.id}>
                 {q.name} ({q.town})
@@ -189,27 +168,29 @@ export function ShakeSensor() {
             ))}
           </select>
           <button type="button" onClick={start} disabled={!quarter || lowPower} className="btn btn-dark">
-            Start the sensor
+            {fr ? "Démarrer le capteur" : "Start the sensor"}
           </button>
         </div>
       )}
       {on && (
         <div className="mt-4 rounded-2xl bg-paper p-4" role="status" aria-live="polite">
-          <p className="font-semibold text-charcoal">{phase === "settling" ? "Put the phone down and keep it still…" : "Listening for shaking"}</p>
+          <p className="font-semibold text-charcoal">{phase === "settling" ? (fr ? "Posez le téléphone et ne le bougez plus…" : "Put the phone down and keep it still…") : fr ? "À l’écoute des secousses" : "Listening for shaking"}</p>
           <div className="mt-2 h-2 overflow-hidden rounded-full bg-mist/60" aria-hidden="true">
             <div className="h-full rounded-full bg-charcoal transition-[width]" style={{ width: `${Math.min(100, (level / (TRIGGER * 3)) * 100)}%` }} />
           </div>
           <button type="button" onClick={() => stop()} className="mt-3 text-sm font-semibold text-slate underline underline-offset-2 hover:text-charcoal">
-            Stop the sensor
+            {fr ? "Arrêter le capteur" : "Stop the sensor"}
           </button>
         </div>
       )}
-      {phase === "unsupported" && <p className="mt-3 text-sm text-slate">This device has no motion sensor the browser can read. Use the report form above instead.</p>}
-      {phase === "denied" && <p className="mt-3 text-sm text-error">Motion access was not allowed. You can still report what you felt above.</p>}
-      {(phase === "paused" || (lowPower && !on)) && <p className="mt-3 text-sm font-semibold text-slate">Battery below 20%: the sensor is off to save power.</p>}
+      {phase === "unsupported" && <p className="mt-3 text-sm text-slate">{fr ? "Cet appareil n’a pas de capteur de mouvement lisible par le navigateur. Utilisez plutôt le formulaire ci-dessus." : "This device has no motion sensor the browser can read. Use the report form above instead."}</p>}
+      {phase === "denied" && <p className="mt-3 text-sm text-error">{fr ? "L’accès au mouvement a été refusé. Vous pouvez toujours signaler ce que vous avez ressenti ci-dessus." : "Motion access was not allowed. You can still report what you felt above."}</p>}
+      {(phase === "paused" || (lowPower && !on)) && <p className="mt-3 text-sm font-semibold text-slate">{fr ? "Batterie sous 20 % : le capteur est coupé pour économiser l’énergie." : "Battery below 20%: the sensor is off to save power."}</p>}
       {last && (
         <p className="mt-3 text-sm text-charcoal">
-          Shaking recorded at {new Date(last.at).toLocaleTimeString([], { timeStyle: "short" })}: peak {last.peak} m/s² for {last.duration} s · {last.sent ? "sent" : "waiting to send"}
+          {fr
+            ? `Secousse enregistrée à ${new Date(last.at).toLocaleTimeString("fr-FR", { timeStyle: "short" })} : pic ${last.peak} m/s² pendant ${last.duration} s · ${last.sent ? "envoyée" : "en attente d’envoi"}`
+            : `Shaking recorded at ${new Date(last.at).toLocaleTimeString([], { timeStyle: "short" })}: peak ${last.peak} m/s² for ${last.duration} s · ${last.sent ? "sent" : "waiting to send"}`}
         </p>
       )}
     </section>

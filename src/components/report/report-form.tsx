@@ -7,6 +7,7 @@ import { getCurrentLocation } from "@/lib/location/geolocation";
 import type { PendingMedia } from "@/lib/media";
 import { nearestQuarter, QUARTER_BY_ID, QUARTERS } from "@/lib/map/quarters";
 import { getDeviceId, putItem, syncOutbox } from "@/lib/outbox";
+import { warmForOffline } from "@/lib/offline-warm";
 import type { LocationMethod, ReportPayload } from "@/lib/report-schema";
 import {
   mmiFromAnswers,
@@ -17,13 +18,101 @@ import {
   WHEN_OPTIONS,
   type ReportType,
 } from "@/lib/reports";
+import { reportTypeWord, SHAKING_COPY, signWord, soundWord, whenWord } from "@/lib/i18n/words";
+import { useCopy, useLang } from "@/lib/i18n/client";
 import { MediaPicker } from "./media-picker";
 import { Outbox } from "./outbox-list";
 
-const LocationPickerMap = dynamic(() => import("@/components/map/location-picker-map"), {
+const loadPicker = () => import("@/components/map/location-picker-map");
+const LocationPickerMap = dynamic(loadPicker, {
   ssr: false,
-  loading: () => <div className="grid size-full place-items-center bg-paper text-slate">Loading map…</div>,
+  loading: () => <MapLoading />,
 });
+
+function MapLoading() {
+  return <div className="grid size-full place-items-center bg-paper text-slate">{useCopy({ en: "Loading map…", fr: "Chargement de la carte…" })}</div>;
+}
+
+const COPY = {
+  en: {
+    noLocation: "Could not get your location.",
+    chooseType: "Choose what happened.",
+    yourLocation: (acc: number, near: string) => `Your location (±${acc} m), near ${near}`,
+    pinPlace: (near: string) => `Place on the map, near ${near}`,
+    unknown: "Not set: the report is sent as “location unknown”.",
+    thanks: "Thank you. Your report is saved.",
+    thanksSub: "It sends automatically, even if the network is slow. You can follow it below.",
+    close: "Close",
+    whatHappened: "What happened?",
+    whatHappenedGroup: "What happened",
+    aboutShaking: "About the shaking",
+    when: "When?",
+    whenGroup: "When",
+    where: "Where?",
+    finding: "Finding you…",
+    useLocation: "Use my location",
+    pickMap: "Pick on the map",
+    changeQuarter: "Change quarter",
+    chooseQuarter: "Choose my quarter",
+    noLoc: "Send without location",
+    addDetails: "Add details",
+    optional: "(optional)",
+    heard: "Did you hear anything?",
+    saw: "Did you see anything?",
+    anything: "Anything else?",
+    notePlaceholder: "For example: cracks in a wall, people outside, animals restless.",
+    send: "Send report",
+    noAccount: "No account needed. Your name is never asked for or shown.",
+    battery: "Battery saver: reports are checked every 2 minutes.",
+    shareTitle: "Share your location?",
+    shareBody: "AFKO uses your location only to place this report on the monitoring map and improve local hazard awareness.",
+    share1: "The public map shows neighbourhood totals only.",
+    share2: "Your exact location is seen only by approved organisations.",
+    share3: "It is read once, not tracked.",
+    notNow: "Not now",
+    allow: "Allow location",
+    pickDialog: "Pick the place on the map",
+  },
+  fr: {
+    noLocation: "Impossible d’obtenir votre position.",
+    chooseType: "Choisissez ce qui s’est passé.",
+    yourLocation: (acc: number, near: string) => `Votre position (±${acc} m), près de ${near}`,
+    pinPlace: (near: string) => `Point sur la carte, près de ${near}`,
+    unknown: "Non indiqué : le signalement part comme « lieu inconnu ».",
+    thanks: "Merci. Votre signalement est enregistré.",
+    thanksSub: "Il part tout seul, même si le réseau est lent. Vous pouvez le suivre ci-dessous.",
+    close: "Fermer",
+    whatHappened: "Que s’est-il passé ?",
+    whatHappenedGroup: "Que s’est-il passé",
+    aboutShaking: "À propos de la secousse",
+    when: "Quand ?",
+    whenGroup: "Quand",
+    where: "Où ?",
+    finding: "Recherche de votre position…",
+    useLocation: "Utiliser ma position",
+    pickMap: "Choisir sur la carte",
+    changeQuarter: "Changer de quartier",
+    chooseQuarter: "Choisir mon quartier",
+    noLoc: "Envoyer sans lieu",
+    addDetails: "Ajouter des détails",
+    optional: "(facultatif)",
+    heard: "Avez-vous entendu quelque chose ?",
+    saw: "Avez-vous vu quelque chose ?",
+    anything: "Autre chose ?",
+    notePlaceholder: "Par exemple : fissures dans un mur, gens dehors, animaux agités.",
+    send: "Envoyer le signalement",
+    noAccount: "Aucun compte nécessaire. Votre nom n’est jamais demandé ni affiché.",
+    battery: "Économie de batterie : les signalements sont vérifiés toutes les 2 minutes.",
+    shareTitle: "Partager votre position ?",
+    shareBody: "AFKO utilise votre position uniquement pour placer ce signalement sur la carte de surveillance et mieux connaître les risques locaux.",
+    share1: "La carte publique ne montre que les totaux par quartier.",
+    share2: "Votre position exacte n’est vue que par les organisations autorisées.",
+    share3: "Elle est lue une fois, sans suivi.",
+    notNow: "Plus tard",
+    allow: "Autoriser",
+    pickDialog: "Choisir le lieu sur la carte",
+  },
+};
 
 type Loc = { method: LocationMethod; lat: number | null; lon: number | null; accuracyM: number | null; quarterId: string | null };
 const NO_LOCATION: Loc = { method: "unknown", lat: null, lon: null, accuracyM: null, quarterId: null };
@@ -46,6 +135,8 @@ export function ReportForm() {
   const [note, setNote] = useState("");
   const [media, setMedia] = useState<PendingMedia[]>([]);
   const lowPower = useLowPower();
+  const { lang } = useLang();
+  const t = COPY[lang];
   const [moreOpen, setMoreOpen] = useState(false);
   const [askPermission, setAskPermission] = useState(false);
   const [locating, setLocating] = useState(false);
@@ -59,6 +150,9 @@ export function ReportForm() {
     () => true,
     () => false,
   );
+
+  // the map picker opens on a tap: load it now so it also opens with no connection
+  useEffect(() => warmForOffline(loadPicker), []);
 
   // send anything left from earlier visits, and again when the connection returns;
   // on a low battery, check every 2 minutes instead of every 30 seconds (FR-OFF-08)
@@ -81,7 +175,7 @@ export function ReportForm() {
       const l = await getCurrentLocation();
       setLoc({ method: "gps", lat: l.latitude, lon: l.longitude, accuracyM: l.accuracyMeters, quarterId: null });
     } catch (e) {
-      setLocError(e instanceof Error ? e.message : "Could not get your location.");
+      setLocError(e instanceof Error ? locationMessage(e.message, lang) : t.noLocation);
     } finally {
       setLocating(false);
     }
@@ -89,7 +183,7 @@ export function ReportForm() {
 
   const submit = async () => {
     if (!type) {
-      setError("Choose what happened.");
+      setError(t.chooseType);
       typeRef.current?.querySelector("button")?.focus();
       return;
     }
@@ -127,12 +221,12 @@ export function ReportForm() {
 
   const locSummary =
     loc.method === "gps"
-      ? `Your location (±${Math.round(loc.accuracyM ?? 0)} m), near ${nearestQuarter(loc.lat!, loc.lon!).name}`
+      ? t.yourLocation(Math.round(loc.accuracyM ?? 0), nearestQuarter(loc.lat!, loc.lon!).name)
       : loc.method === "pin"
-        ? `Place on the map, near ${nearestQuarter(loc.lat!, loc.lon!).name}`
+        ? t.pinPlace(nearestQuarter(loc.lat!, loc.lon!).name)
         : loc.method === "quarter" && loc.quarterId
           ? `${QUARTER_BY_ID[loc.quarterId].name}, ${QUARTER_BY_ID[loc.quarterId].town}`
-          : "Not set: the report is sent as “location unknown”.";
+          : t.unknown;
 
   return (
     <>
@@ -144,10 +238,10 @@ export function ReportForm() {
             </svg>
           </span>
           <div className="min-w-0 flex-1">
-            <p className="font-bold">Thank you. Your report is saved.</p>
-            <p className="text-[0.93rem] text-charcoal/80">It sends automatically, even if the network is slow. You can follow it below.</p>
+            <p className="font-bold">{t.thanks}</p>
+            <p className="text-[0.93rem] text-charcoal/80">{t.thanksSub}</p>
           </div>
-          <button type="button" onClick={() => setSubmitted(null)} aria-label="Close" className="grid size-9 shrink-0 place-items-center rounded-full hover:bg-charcoal/10">
+          <button type="button" onClick={() => setSubmitted(null)} aria-label={t.close} className="grid size-9 shrink-0 place-items-center rounded-full hover:bg-charcoal/10">
             <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
               <path d="M6 6l12 12M18 6 6 18" />
             </svg>
@@ -164,18 +258,18 @@ export function ReportForm() {
         className="rounded-[1.75rem] border border-mist/70 bg-white p-5 md:p-8"
       >
         {/* 1. What happened */}
-        <Step n={1} title="What happened?">
-          <div ref={typeRef} role="radiogroup" aria-label="What happened" className="grid grid-cols-3 gap-2 sm:grid-cols-5">
-            {REPORT_TYPES.map((t) => {
-              const active = type === t.id;
+        <Step n={1} title={t.whatHappened}>
+          <div ref={typeRef} role="radiogroup" aria-label={t.whatHappenedGroup} className="grid grid-cols-3 gap-2 sm:grid-cols-5">
+            {REPORT_TYPES.map((rt) => {
+              const active = type === rt.id;
               return (
                 <button
-                  key={t.id}
+                  key={rt.id}
                   type="button"
                   role="radio"
                   aria-checked={active}
                   onClick={() => {
-                    setType(t.id);
+                    setType(rt.id);
                     setError("");
                   }}
                   className={`flex min-h-[84px] flex-col items-center justify-center gap-1.5 rounded-2xl border px-2 text-center text-[0.88rem] font-semibold transition-colors ${
@@ -183,9 +277,9 @@ export function ReportForm() {
                   }`}
                 >
                   <svg viewBox="0 0 24 24" className={`size-6 ${active ? "text-mint" : "text-slate"}`} fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    {TYPE_ICONS[t.id]}
+                    {TYPE_ICONS[rt.id]}
                   </svg>
-                  {t.label}
+                  {reportTypeWord(rt.id, lang)}
                 </button>
               );
             })}
@@ -195,13 +289,13 @@ export function ReportForm() {
 
         {/* 2. Shaking questions */}
         {type === "shaking" && (
-          <Step n={2} title="About the shaking">
+          <Step n={2} title={t.aboutShaking}>
             <div className="grid gap-4">
-              {SHAKING_QUESTIONS.map((q) => (
+              {SHAKING_QUESTIONS.map((q, qi) => (
                 <div key={q.id}>
-                  <p className="mb-2 text-[0.95rem] font-semibold text-charcoal">{q.question}</p>
-                  <div role="radiogroup" aria-label={q.question} className="segmented !w-full">
-                    {q.options.map((o) => (
+                  <p className="mb-2 text-[0.95rem] font-semibold text-charcoal">{SHAKING_COPY[lang][qi].question}</p>
+                  <div role="radiogroup" aria-label={SHAKING_COPY[lang][qi].question} className="segmented !w-full">
+                    {q.options.map((o, oi) => (
                       <button
                         key={o.value}
                         type="button"
@@ -210,7 +304,7 @@ export function ReportForm() {
                         onClick={() => setAnswers((a) => ({ ...a, [q.id]: o.value }))}
                         className="segmented-item !flex-1"
                       >
-                        {o.label}
+                        {SHAKING_COPY[lang][qi].options[oi] ?? o.label}
                       </button>
                     ))}
                   </div>
@@ -221,8 +315,8 @@ export function ReportForm() {
         )}
 
         {/* When */}
-        <Step n={type === "shaking" ? 3 : 2} title="When?">
-          <div role="radiogroup" aria-label="When" className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        <Step n={type === "shaking" ? 3 : 2} title={t.when}>
+          <div role="radiogroup" aria-label={t.whenGroup} className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             {WHEN_OPTIONS.map((o) => (
               <button
                 key={o.value}
@@ -232,14 +326,14 @@ export function ReportForm() {
                 onClick={() => setWhen(o.value)}
                 className={`chip !min-h-11 justify-center ${when === o.value ? "chip-active" : ""}`}
               >
-                {o.label}
+                {whenWord(o.value, lang)}
               </button>
             ))}
           </div>
         </Step>
 
         {/* Where */}
-        <Step n={type === "shaking" ? 4 : 3} title="Where?">
+        <Step n={type === "shaking" ? 4 : 3} title={t.where}>
           <p className={`rounded-2xl px-4 py-3 text-[0.93rem] ${loc.method === "unknown" ? "bg-paper text-slate" : "bg-indigo/8 font-semibold text-indigo"}`}>
             {locSummary}
           </p>
@@ -248,28 +342,28 @@ export function ReportForm() {
               <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="M12 2v3m0 14v3M2 12h3m14 0h3M12 17a5 5 0 1 0 0-10 5 5 0 0 0 0 10Z" />
               </svg>
-              {locating ? "Finding you…" : "Use my location"}
+              {locating ? t.finding : t.useLocation}
             </button>
             <button type="button" onClick={() => setPicking(true)} className="loc-btn">
               <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21Zm0-9a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z" />
               </svg>
-              Pick on the map
+              {t.pickMap}
             </button>
             <label className="loc-btn relative cursor-pointer">
               <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="M4 6h16M4 12h16M4 18h10" />
               </svg>
-              <span>{loc.method === "quarter" ? "Change quarter" : "Choose my quarter"}</span>
+              <span>{loc.method === "quarter" ? t.changeQuarter : t.chooseQuarter}</span>
               <select
-                aria-label="Choose my quarter"
+                aria-label={t.chooseQuarter}
                 value={loc.method === "quarter" ? loc.quarterId ?? "" : ""}
                 onChange={(e) =>
                   setLoc(e.target.value ? { method: "quarter", lat: null, lon: null, accuracyM: null, quarterId: e.target.value } : NO_LOCATION)
                 }
                 className="absolute inset-0 cursor-pointer opacity-0"
               >
-                <option value="">Choose my quarter</option>
+                <option value="">{t.chooseQuarter}</option>
                 {QUARTERS.map((q) => (
                   <option key={q.id} value={q.id}>
                     {q.name} ({q.town})
@@ -280,7 +374,7 @@ export function ReportForm() {
           </div>
           {loc.method !== "unknown" && (
             <button type="button" onClick={() => setLoc(NO_LOCATION)} className="mt-2 text-sm font-semibold text-slate underline underline-offset-2 hover:text-charcoal">
-              Send without location
+              {t.noLoc}
             </button>
           )}
           {locError && <p className="mt-2 text-sm font-medium text-error">{locError}</p>}
@@ -295,7 +389,7 @@ export function ReportForm() {
             className="flex w-full items-center justify-between text-left text-[1rem] font-bold text-charcoal"
           >
             <span>
-              Add details <span className="font-medium text-slate">(optional)</span>
+              {t.addDetails} <span className="font-medium text-slate">{t.optional}</span>
             </span>
             <svg viewBox="0 0 20 20" className={`ml-auto size-5 text-slate transition-transform ${moreOpen ? "rotate-180" : ""}`} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="m5 8 5 5 5-5" />
@@ -303,11 +397,11 @@ export function ReportForm() {
           </button>
           {moreOpen && (
             <div className="mt-4 grid gap-4">
-              <ChipGroup label="Did you hear anything?" options={SOUND_OPTIONS} value={sounds} onToggle={(v) => toggle(sounds, setSounds, v)} />
-              <ChipGroup label="Did you see anything?" options={SIGN_OPTIONS} value={signs} onToggle={(v) => toggle(signs, setSigns, v)} />
+              <ChipGroup label={t.heard} options={SOUND_OPTIONS} word={(o) => soundWord(o, lang)} value={sounds} onToggle={(v) => toggle(sounds, setSounds, v)} />
+              <ChipGroup label={t.saw} options={SIGN_OPTIONS} word={(o) => signWord(o, lang)} value={signs} onToggle={(v) => toggle(signs, setSigns, v)} />
               <div>
                 <label htmlFor="report-note" className="mb-2 block text-[0.95rem] font-semibold text-charcoal">
-                  Anything else?
+                  {t.anything}
                 </label>
                 <textarea
                   id="report-note"
@@ -315,7 +409,7 @@ export function ReportForm() {
                   maxLength={1000}
                   value={note}
                   onChange={(e) => setNote(e.target.value)}
-                  placeholder="For example: cracks in a wall, people outside, animals restless."
+                  placeholder={t.notePlaceholder}
                   className="field-input resize-none !px-4"
                 />
               </div>
@@ -326,14 +420,14 @@ export function ReportForm() {
 
         <div className="sticky bottom-3 z-10 mt-6 md:static">
           <button type="submit" disabled={!hydrated} className="btn btn-dark w-full !min-h-14 text-[1.02rem] shadow-[0_12px_28px_-14px_rgb(30_30_30/0.7)] md:shadow-none">
-            Send report
+            {t.send}
             <svg viewBox="0 0 20 20" className="btn-arrow size-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="M4 10h12m-5-5 5 5-5 5" />
             </svg>
           </button>
         </div>
-        <p className="mt-2 text-center text-[0.82rem] text-slate">No account needed. Your name is never asked for or shown.</p>
-        {lowPower && <p className="mt-1 text-center text-[0.82rem] font-semibold text-slate">Battery saver: reports are checked every 2 minutes.</p>}
+        <p className="mt-2 text-center text-[0.82rem] text-slate">{t.noAccount}</p>
+        {lowPower && <p className="mt-1 text-center text-[0.82rem] font-semibold text-slate">{t.battery}</p>}
       </form>
 
       <Outbox highlightId={submitted} />
@@ -347,29 +441,27 @@ export function ReportForm() {
             </svg>
           </span>
           <h2 id="perm-title" className="mt-4 font-display text-[1.6rem] leading-tight text-charcoal">
-            Share your location?
+            {t.shareTitle}
           </h2>
-          <p className="mt-2 text-[0.98rem] leading-relaxed text-slate">
-            AFKO uses your location only to place this report on the monitoring map and improve local hazard awareness.
-          </p>
+          <p className="mt-2 text-[0.98rem] leading-relaxed text-slate">{t.shareBody}</p>
           <ul className="mt-3 grid gap-1 text-[0.9rem] text-slate">
-            <li>· The public map shows neighbourhood totals only.</li>
-            <li>· Your exact location is seen only by approved organisations.</li>
-            <li>· It is read once, not tracked.</li>
+            <li>· {t.share1}</li>
+            <li>· {t.share2}</li>
+            <li>· {t.share3}</li>
           </ul>
           <div className="mt-6 grid gap-2 sm:grid-cols-2">
             <button type="button" onClick={() => setAskPermission(false)} className="btn border border-mist text-charcoal hover:border-slate">
-              Not now
+              {t.notNow}
             </button>
             <button type="button" onClick={useGps} className="btn btn-dark">
-              Allow location
+              {t.allow}
             </button>
           </div>
         </Dialog>
       )}
 
       {picking && (
-        <div role="dialog" aria-modal="true" aria-label="Pick the place on the map" className="fixed inset-0 z-[70] bg-paper">
+        <div role="dialog" aria-modal="true" aria-label={t.pickDialog} className="fixed inset-0 z-[70] bg-paper">
           <LocationPickerMap
             start={loc.lat != null && loc.lon != null ? { lat: loc.lat, lon: loc.lon } : null}
             onCancel={() => setPicking(false)}
@@ -396,14 +488,14 @@ function Step({ n, title, children }: { n: number; title: string; children: Reac
   );
 }
 
-function ChipGroup({ label, options, value, onToggle }: { label: string; options: readonly string[]; value: string[]; onToggle: (v: string) => void }) {
+function ChipGroup({ label, options, word, value, onToggle }: { label: string; options: readonly string[]; word: (o: string) => string; value: string[]; onToggle: (v: string) => void }) {
   return (
     <div>
       <p className="mb-2 text-[0.95rem] font-semibold text-charcoal">{label}</p>
       <div className="flex flex-wrap gap-2">
         {options.map((o) => (
           <button key={o} type="button" aria-pressed={value.includes(o)} onClick={() => onToggle(o)} className={`chip ${value.includes(o) ? "chip-active" : ""}`}>
-            {o}
+            {word(o)}
           </button>
         ))}
       </div>
@@ -430,4 +522,14 @@ function Dialog({ children, onClose, labelledBy }: { children: ReactNode; onClos
       </div>
     </div>
   );
+}
+
+/** Location errors (lib/location/geolocation) in the visitor's language. */
+function locationMessage(message: string, lang: "en" | "fr") {
+  if (lang === "en") return message;
+  if (/refused/.test(message)) return "Accès à la position refusé. Vous pouvez choisir le lieu sur la carte ou votre quartier.";
+  if (/could not find/.test(message)) return "Votre téléphone n’a pas trouvé votre position. Réessayez dehors, ou choisissez votre quartier.";
+  if (/too long/.test(message)) return "La recherche de position a pris trop de temps. Réessayez dehors, ciel dégagé, ou placez le point sur la carte, ou choisissez votre quartier.";
+  if (/not supported/.test(message)) return "La localisation n’est pas disponible sur cet appareil.";
+  return message;
 }

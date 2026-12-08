@@ -2,6 +2,7 @@
 
 import { useRef } from "react";
 import type { MapRef } from "react-map-gl/maplibre";
+import { useLang } from "@/lib/i18n/client";
 import { AfkoMap } from "./afko-map";
 
 /** Full-screen map with a fixed centre pin: the user moves the map under the pin. */
@@ -14,6 +15,7 @@ export default function LocationPickerMap({
   onPick: (lat: number, lon: number) => void;
   onCancel: () => void;
 }) {
+  const fr = useLang().lang === "fr";
   const ref = useRef<MapRef>(null);
 
   return (
@@ -32,13 +34,13 @@ export default function LocationPickerMap({
           </svg>
         </div>
         <p className="pointer-events-none absolute inset-x-0 top-4 mx-auto w-fit rounded-full bg-white/95 px-4 py-2 text-[0.9rem] font-semibold text-charcoal shadow-[0_6px_18px_-10px_rgb(30_30_30/0.5)]">
-          Move the map to put the pin where it happened
+          {fr ? "Déplacez la carte pour placer le point" : "Move the map to put the pin where it happened"}
         </p>
       </div>
       <div className="flex justify-center border-t border-mist/60 bg-white px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3">
         <div className="flex w-full max-w-md gap-2">
           <button type="button" onClick={onCancel} className="btn flex-1 border border-mist text-charcoal hover:border-slate">
-            Cancel
+            {fr ? "Annuler" : "Cancel"}
           </button>
           <button
             type="button"
@@ -48,7 +50,7 @@ export default function LocationPickerMap({
             }}
             className="btn btn-dark flex-[2]"
           >
-            Use this place
+            {fr ? "Utiliser ce lieu" : "Use this place"}
           </button>
         </div>
       </div>

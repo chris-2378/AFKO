@@ -63,9 +63,11 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   return (
     <html lang={lang} data-scroll-behavior="smooth" className={`${gloock.variable} ${urbanist.variable}`}>
       <body>
-        <LangProvider initial={lang}>{children}</LangProvider>
-        <ServiceWorker />
-        <InstallApp />
+        <LangProvider initial={lang}>
+          {children}
+          <ServiceWorker />
+          <InstallApp />
+        </LangProvider>
       </body>
     </html>
   );

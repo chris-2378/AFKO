@@ -72,3 +72,33 @@ export const whenWord = (minutes: number, lang: Lang) =>
     en: { 0: "Just now", 15: "15 min ago", 60: "About 1 h ago", 240: "Earlier today" },
     fr: { 0: "À l’instant", 15: "Il y a 15 min", 60: "Il y a environ 1 h", 240: "Plus tôt aujourd’hui" },
   })[lang][minutes as 0 | 15 | 60 | 240] ?? `${minutes} min`;
+
+/**
+ * Public alert messages in French. The engine writes a few fixed sentences
+ * (src/lib/fusion/run.ts, src/lib/data/public.ts); those are translated here.
+ * A sentence typed by an approver is shown as written.
+ */
+export function alertMessageWord(message: string, lang: Lang): string {
+  if (lang === "en") return message;
+  const COLOUR: Record<string, string> = { green: "vert", yellow: "jaune", red: "rouge" };
+  const one = (m: string): string => {
+    let r: RegExpExecArray | null;
+    if ((r = /^Expert review required\. Official warning not issued\. Current official level remains (\w+)\.\s*(.*)$/.exec(m)))
+      return `Examen d’experts requis. Aucun avertissement officiel émis. Le niveau officiel actuel reste ${COLOUR[r[1]] ?? r[1]}.${r[2] ? " " + one(r[2]) : ""}`;
+    if (m === "Expert review required. Official warning not issued.") return "Examen d’experts requis. Aucun avertissement officiel émis.";
+    if (m === "No alert in force. Report anything unusual you feel, smell or see.")
+      return "Aucune alerte en cours. Signalez tout ce qui vous semble inhabituel : ce que vous ressentez, sentez ou voyez.";
+    if ((r = /^Shaking felt near (.+)\. Stay alert and follow official updates\.$/.exec(m)))
+      return `Secousse ressentie près de ${r[1]}. Restez attentifs et suivez les informations officielles.`;
+    if ((r = /^More earthquakes than usual near (.+)\. Stay alert and follow official updates\.$/.exec(m)))
+      return `Plus de séismes que d’habitude près de ${r[1]}. Restez attentifs et suivez les informations officielles.`;
+    if (m === "Follow evacuation guidance from civil protection now.") return "Suivez dès maintenant les consignes d’évacuation de la protection civile.";
+    return m;
+  };
+  return one(message.trim());
+}
+
+export const precisionWord = word({
+  en: { "Preliminary location": "Preliminary location", "Lower precision": "Lower precision" },
+  fr: { "Preliminary location": "Lieu provisoire", "Lower precision": "Précision réduite" },
+});

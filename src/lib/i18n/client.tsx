@@ -20,10 +20,25 @@ export function LangProvider({ initial, children }: { initial: Lang; children: R
       document.documentElement.lang = l;
       set(l);
       if (navigator.onLine) start(() => router.refresh());
+      else void openSavedCopy(l);
     },
     [router],
   );
   return <Ctx.Provider value={{ lang, setLang, switching }}>{children}</Ctx.Provider>;
+}
+
+/** Offline: reload into the saved page in the chosen language, when the app has it. */
+async function openSavedCopy(l: Lang) {
+  const sw = navigator.serviceWorker?.controller;
+  if (!sw) return;
+  sw.postMessage({ type: "LANG", lang: l });
+  const has = await new Promise<boolean>((resolve) => {
+    const ch = new MessageChannel();
+    ch.port1.onmessage = (e) => resolve(e.data === true);
+    sw.postMessage({ type: "HAS", path: location.pathname, lang: l }, [ch.port2]);
+    setTimeout(() => resolve(false), 1500);
+  });
+  if (has) location.reload();
 }
 
 export const useLang = () => useContext(Ctx);

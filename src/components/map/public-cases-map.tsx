@@ -5,7 +5,9 @@ import { Layer, Marker, Popup, Source, type MapRef } from "react-map-gl/maplibre
 import { ellipseFeature } from "@/lib/map/geo";
 import type { AfkoOnlineMapStyleName } from "@/lib/map/map-config";
 import type { PublicEvent } from "@/lib/data/public";
-import { intensityWord, REPORT_TYPE_LABEL, type ReportType } from "@/lib/reports";
+import { useLang } from "@/lib/i18n/client";
+import { precisionWord, reportTypeWord } from "@/lib/i18n/words";
+import { intensityWord, type ReportType } from "@/lib/reports";
 import { AfkoMap } from "./afko-map";
 
 export type QuarterCluster = {
@@ -34,6 +36,8 @@ type Props = {
  * neighbourhood-level heatmap and event zones. No individual report is drawn.
  */
 export default function PublicCasesMap({ clusters, events, styleName, selectedId, onSelect, mapRef }: Props) {
+  const { lang } = useLang();
+  const fr = lang === "fr";
   const heat = useMemo<GeoJSON.FeatureCollection>(
     () => ({
       type: "FeatureCollection",
@@ -126,7 +130,7 @@ export default function PublicCasesMap({ clusters, events, styleName, selectedId
       {events.map((e) => (
         <Marker key={e.id} longitude={e.zone.lon} latitude={e.zone.lat} anchor="center">
           <span className="pointer-events-none rounded-full bg-white/95 px-2.5 py-1 text-[0.72rem] font-semibold text-indigo shadow-[0_2px_8px_rgb(0_0_0/0.15)]">
-            {e.precisionLabel}
+            {precisionWord(e.precisionLabel, lang)}
           </span>
         </Marker>
       ))}
@@ -147,7 +151,7 @@ export default function PublicCasesMap({ clusters, events, styleName, selectedId
           >
             <button
               type="button"
-              aria-label={`${c.name}: ${c.count} report${c.count === 1 ? "" : "s"}`}
+              aria-label={`${c.name}: ${c.count} ${fr ? "signalement" : "report"}${c.count === 1 ? "" : "s"}`}
               className={`grid place-items-center rounded-full text-[0.85rem] font-bold tabular-nums text-white transition-transform hover:scale-105 ${
                 active ? "bg-charcoal ring-4 ring-mint" : "bg-indigo ring-2 ring-white"
               }`}
@@ -173,12 +177,13 @@ export default function PublicCasesMap({ clusters, events, styleName, selectedId
           <p className="text-[0.75rem] font-semibold uppercase tracking-[0.08em] text-slate">{selected.town}</p>
           <p className="font-display text-[1.25rem] leading-tight text-charcoal">{selected.name}</p>
           <p className="mt-1 text-[0.9rem] text-charcoal">
-            <strong>{selected.count}</strong> report{selected.count === 1 ? "" : "s"} · {intensityWord(selected.avgMmi)}
+            <strong>{selected.count}</strong> {fr ? "signalement" : "report"}
+            {selected.count === 1 ? "" : "s"} · {intensityWord(selected.avgMmi, lang)}
           </p>
           <ul className="mt-2 flex flex-wrap gap-x-3 gap-y-0.5 text-[0.8rem] text-slate">
             {Object.entries(selected.byType).map(([t, n]) => (
               <li key={t}>
-                {REPORT_TYPE_LABEL[t as ReportType]} {n}
+                {reportTypeWord(t, lang)} {n}
               </li>
             ))}
           </ul>

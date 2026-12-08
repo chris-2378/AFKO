@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useOnline } from "@/hooks/use-online";
+import { useLang } from "@/lib/i18n/client";
 
 type State =
   | { kind: "checking" }
@@ -14,6 +15,7 @@ type State =
 /** "Save map for offline": stores the Fako PMTiles file on the phone. */
 export function SaveOfflineMap() {
   const online = useOnline();
+  const fr = useLang().lang === "fr";
   const [state, setState] = useState<State>({ kind: "checking" });
 
   useEffect(() => {
@@ -36,7 +38,7 @@ export function SaveOfflineMap() {
       await m.saveOfflineMap((p) => setState({ kind: "saving", progress: p }));
       setState({ kind: "saved" });
     } catch (e) {
-      setState({ kind: "error", message: e instanceof Error ? e.message : "Could not save the map." });
+      setState({ kind: "error", message: !navigator.onLine ? (fr ? "Pas de connexion : réessayez quand le réseau revient." : "No connection: try again when the network is back.") : e instanceof Error ? e.message : fr ? "Impossible d’enregistrer la carte." : "Could not save the map." });
     }
   };
 
@@ -56,24 +58,25 @@ export function SaveOfflineMap() {
   return (
     <div className="flex items-center gap-3 rounded-2xl border border-mist/70 bg-white p-3.5 pl-4">
       <div className="min-w-0 flex-1 text-[0.88rem] leading-snug">
-        <p className="font-semibold text-charcoal">Offline map of Fako</p>
+        <p className="font-semibold text-charcoal">{fr ? "Carte hors ligne du Fako" : "Offline map of Fako"}</p>
         <p className="text-slate">
-          {state.kind === "checking" && "Checking…"}
-          {state.kind === "unavailable" && "Not published yet."}
-          {state.kind === "ready" && `Works with no internet${state.bytes ? ` · ${(state.bytes / 1_048_576).toFixed(1)} MB` : ""}.`}
-          {state.kind === "saving" && `Saving… ${Math.round(state.progress * 100)}%`}
-          {state.kind === "saved" && "Saved on this phone."}
+          {state.kind === "checking" && (fr ? "Vérification…" : "Checking…")}
+          {state.kind === "unavailable" && (fr ? "Pas encore publiée." : "Not published yet.")}
+          {state.kind === "ready" &&
+            `${fr ? "Fonctionne sans internet" : "Works with no internet"}${state.bytes ? ` · ${(state.bytes / 1_048_576).toFixed(1)} ${fr ? "Mo" : "MB"}` : ""}.${!online ? (fr ? " Connectez-vous pour l’enregistrer." : " Connect to save it.") : ""}`}
+          {state.kind === "saving" && `${fr ? "Enregistrement…" : "Saving…"} ${Math.round(state.progress * 100)}%`}
+          {state.kind === "saved" && (fr ? "Enregistrée sur ce téléphone." : "Saved on this phone.")}
           {state.kind === "error" && state.message}
         </p>
       </div>
       {state.kind === "ready" || state.kind === "error" ? (
         <button type="button" onClick={save} disabled={!online} className="btn btn-dark !min-h-11 !px-4 text-sm">
           {icon}
-          Save
+          {fr ? "Enregistrer" : "Save"}
         </button>
       ) : state.kind === "saved" ? (
         <button type="button" onClick={remove} className="text-sm font-semibold text-slate underline underline-offset-2 hover:text-charcoal">
-          Remove
+          {fr ? "Retirer" : "Remove"}
         </button>
       ) : null}
     </div>
