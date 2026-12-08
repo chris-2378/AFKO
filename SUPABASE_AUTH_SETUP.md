@@ -51,7 +51,14 @@ Update the **Reset password** template similarly:
 
 These templates rely on the redirect URL supplied by the app, which already includes the safe `/portal/set-password` destination. Do not replace it with a user-controlled URL or expose Supabase service-role credentials.
 
+## Google button switch
+
+`NEXT_PUBLIC_GOOGLE_AUTH_ENABLED` (default `true`) shows or hides **Continue with Google**. Set it to `false` in Vercel and redeploy to switch Google sign-in off without a code change. The Google client ID and secret live only in Supabase.
+
 ## First super-admin account
+
+To make an existing user the super admin, edit the email at the top of `supabase/seed/make_super_admin.sql` and run it in the Supabase SQL Editor. It never creates an Auth user.
+
 
 The existing super-admin account was provisioned already. Use **Forgot password?** on the sign-in page to receive a reset link, then set a private password. Do not create a public sign-up route or grant super-admin status from the browser.
 

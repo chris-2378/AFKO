@@ -10,12 +10,14 @@ import {
   requestPasswordReset,
   removeMember,
   signIn,
-  signInWithGoogle,
   updateMemberRoles,
   updateOrganisation,
   type FormState,
 } from "@/app/portal/actions";
 import { ORG_PERMS, ROLE_HELP, ROLE_LABEL, ROLES, type Role } from "@/lib/auth/roles";
+import { authMessage } from "@/lib/auth/messages";
+import { useCopy, useLang } from "@/lib/i18n/client";
+import { supabaseBrowser } from "@/lib/supabase/browser";
 
 // ---------------------------------------------------------------- shared bits
 
@@ -121,22 +123,63 @@ export function SignInForm({ next }: { next: string }) {
           Forgot password?
         </Link>
       </div>
+      <GoogleSignIn next={next} />
+    </form>
+  );
+}
+
+/** On unless NEXT_PUBLIC_GOOGLE_AUTH_ENABLED is "false", so it can be switched off without a code change. */
+const GOOGLE_AUTH_ENABLED = process.env.NEXT_PUBLIC_GOOGLE_AUTH_ENABLED !== "false";
+
+function GoogleSignIn({ next }: { next: string }) {
+  const { lang } = useLang();
+  const t = useCopy({
+    en: { go: "Continue with Google", going: "Opening Google…", note: "For existing members only: choose the Google account with your AFKO email." },
+    fr: { go: "Continuer avec Google", going: "Ouverture de Google…", note: "Réservé aux membres existants : choisissez le compte Google de votre adresse e-mail AFKO." },
+  });
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  if (!GOOGLE_AUTH_ENABLED) return null;
+
+  async function start() {
+    setBusy(true);
+    setError(null);
+    const callback = new URL("/auth/callback", window.location.origin);
+    callback.searchParams.set("next", next);
+    const { error } = await supabaseBrowser().auth.signInWithOAuth({
+      provider: "google",
+      options: { redirectTo: callback.toString(), queryParams: { prompt: "select_account" } },
+    });
+    // on success the browser is already leaving for Google
+    if (error) {
+      setBusy(false);
+      setError(authMessage("oauth_failed", lang));
+    }
+  }
+
+  return (
+    <>
       <div className="my-5 flex items-center gap-3 text-xs text-slate" aria-hidden="true">
         <span className="h-px flex-1 bg-mist" />
-        <span>OR</span>
+        <span>{lang === "fr" ? "OU" : "OR"}</span>
         <span className="h-px flex-1 bg-mist" />
       </div>
-      <button type="submit" formAction={signInWithGoogle} formNoValidate className="btn w-full border border-mist bg-white text-charcoal hover:bg-paper">
+      <button type="button" onClick={start} disabled={busy} aria-busy={busy} className="btn w-full border border-mist bg-white text-charcoal hover:bg-paper">
         <svg viewBox="0 0 24 24" className="mr-2 h-4 w-4" aria-hidden="true">
           <path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.5h6.5a5.6 5.6 0 0 1-2.4 3.6v3h3.9c2.3-2.1 3.5-5.2 3.5-8.8z" />
           <path fill="#34A853" d="M12 24c3.2 0 6-1.1 8-2.9l-3.9-3c-1.1.7-2.5 1.2-4.1 1.2-3.1 0-5.8-2.1-6.7-5H1.3v3.1A12 12 0 0 0 12 24z" />
           <path fill="#FBBC05" d="M5.3 14.3a7.2 7.2 0 0 1 0-4.6V6.6h-4a12 12 0 0 0 0 10.8l4-3.1z" />
           <path fill="#EA4335" d="M12 4.8c1.8 0 3.3.6 4.6 1.8l3.4-3.4A12 12 0 0 0 1.3 6.6l4 3.1c.9-2.9 3.6-4.9 6.7-4.9z" />
         </svg>
-        Continue with Google
+        {busy ? t.going : t.go}
       </button>
-      <p className="mt-2 text-center text-xs text-slate">Only for existing members: use the Google account with your AFKO email.</p>
-    </form>
+      {error && (
+        <p role="alert" className="mt-3 rounded-xl bg-error/8 px-4 py-2.5 text-sm font-medium text-error">
+          {error}
+        </p>
+      )}
+      <p className="mt-2 text-center text-xs text-slate">{t.note}</p>
+    </>
   );
 }
 

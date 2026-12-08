@@ -12,6 +12,9 @@ import { checkReport, type ReportPayload } from "@/lib/report-schema";
 import { canonicalJson, RELAY_BUNDLE_VERSION, RELAY_MAX_FILE_BYTES, RELAY_MAX_REPORTS } from "@/lib/relay-bundle";
 import { reportEvidence } from "@/lib/report-evidence";
 import { authCallbackUrl } from "@/lib/auth/redirect-url";
+import { finishSignIn } from "@/lib/auth/check-access";
+import { authMessage, type AuthError } from "@/lib/auth/messages";
+import { getLang } from "@/lib/i18n/server";
 import { ROLES, type Member, type Role } from "@/lib/auth/roles";
 import { reporterHash, supabaseAdmin } from "@/lib/supabase/server";
 import { supabaseSession } from "@/lib/supabase/session";
@@ -28,53 +31,31 @@ const isRecord = (value: unknown): value is Record<string, unknown> => typeof va
 // ---------------------------------------------------------------- sign in / out
 
 export async function signIn(_: FormState, fd: FormData): Promise<FormState> {
+  const lang = await getLang();
+  const fail = (code: AuthError) => ({ error: authMessage(code, lang) });
   const email = str(fd, "email").toLowerCase();
   const password = String(fd.get("password") ?? "");
-  if (!EMAIL.test(email) || !password) return { error: "Enter your email and password." };
+  if (!EMAIL.test(email) || !password) return fail("missing_credentials");
 
   const supabase = await supabaseSession();
-  const { data, error } = await supabase.auth.signInWithPassword({ email, password });
-  if (error || !data.user) {
-    if (error?.status === 429) return { error: "Too many sign-in attempts from this connection. Wait a few minutes, then try again." };
-    if (!error || error.code === "invalid_credentials" || error.status === 400) return { error: "Email or password is not correct." };
-    return { error: "Could not reach the sign-in service. Check your connection and try again." };
-  }
-
-  const { data: profile } = await supabaseAdmin().from("profiles").select("id,organisation_id,full_name").eq("id", data.user.id).maybeSingle();
-  if (!profile) {
-    await supabase.auth.signOut();
-    return { error: "This account has no access to the AFKO portal. Ask your organisation admin." };
-  }
-  await audit({ id: profile.id, org: profile.organisation_id ? { id: profile.organisation_id } : null, fullName: profile.full_name, email }, "auth.sign_in");
-
-  const next = str(fd, "next");
-  redirect(next.startsWith("/portal") && !next.startsWith("//") ? next : "/portal");
-}
-
-/**
- * Google sign-in for existing members only. Supabase sends the browser back to
- * /auth/callback with a one-time code; the callback refuses anyone without an
- * AFKO profile, so a Google account alone never opens the portal.
- */
-export async function signInWithGoogle(fd: FormData) {
-  const requested = str(fd, "next");
-  const next = requested.startsWith("/portal") && !requested.startsWith("//") ? requested : "/portal";
-  let redirectTo: string;
+  let data, error;
   try {
-    redirectTo = authCallbackUrl(next);
-  } catch (error) {
-    console.error("[auth google]", error instanceof Error ? error.message : "Bad callback URL.");
-    redirect("/portal/sign-in?error=google");
+    ({ data, error } = await supabase.auth.signInWithPassword({ email, password }));
+  } catch (e) {
+    console.error("[auth sign in]", e instanceof Error ? e.message : "Unknown error.");
+    return fail("service_unavailable");
   }
-  const { data, error } = await (await supabaseSession()).auth.signInWithOAuth({
-    provider: "google",
-    options: { redirectTo, queryParams: { prompt: "select_account" } },
-  });
-  if (error || !data.url) {
-    console.error("[auth google]", error?.code ?? "No authorisation URL.");
-    redirect("/portal/sign-in?error=google");
+  if (error || !data.user) {
+    if (error?.code === "email_not_confirmed") return fail("email_not_confirmed");
+    if (error?.status === 429) return fail("rate_limited");
+    if (!error || error.code === "invalid_credentials" || error.status === 400) return fail("invalid_credentials");
+    console.error("[auth sign in]", error.code ?? error.status);
+    return fail("service_unavailable");
   }
-  redirect(data.url);
+
+  const result = await finishSignIn(supabase, data.user, data.session?.access_token, str(fd, "next"));
+  if (!result.ok) return fail(result.error);
+  redirect(result.to);
 }
 
 export async function requestPasswordReset(_: FormState, fd: FormData): Promise<FormState> {
