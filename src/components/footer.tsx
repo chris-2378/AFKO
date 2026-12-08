@@ -18,6 +18,8 @@ const COLUMNS: { title: string; links: { label: string; href: string }[] }[] = [
       { label: "About AFKO", href: "/#about" },
       { label: "Partners", href: "/#partners" },
       { label: "Contact", href: "/#contact" },
+      { label: "Privacy policy", href: "/privacy" },
+      { label: "Terms of service", href: "/terms" },
     ],
   },
 ];
