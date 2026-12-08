@@ -42,11 +42,11 @@ export default async function FindingsPage({ searchParams }: { searchParams: Pro
                 Published. The public findings now show {member.org?.shortName}: {done}.
               </p>
             )}
-            {events.length === 0 && <p className="rounded-[1.5rem] border border-mist/70 bg-white p-6 text-slate">No public events in the last 7 days.</p>}
+            {events.length === 0 && <p className="rounded-[1.5rem] border border-mist/60 bg-white shadow-[0_14px_40px_-30px_rgb(34_42_94/0.6)] p-6 text-slate">No public events in the last 7 days.</p>}
             {events.map((e) => {
               const mine = e.verdicts.find((v) => v.org.id === member.org?.id) ?? null;
               return (
-                <article key={e.id} className="rounded-[1.5rem] border border-mist/70 bg-white p-5 md:p-6">
+                <article key={e.id} className="rounded-[1.5rem] border border-mist/60 bg-white shadow-[0_14px_40px_-30px_rgb(34_42_94/0.6)] p-5 md:p-6">
                   <div className="grid gap-4 md:grid-cols-[1fr_260px] md:items-start">
                     <div className="min-w-0">
                       <h2 className="font-display text-[1.45rem] leading-tight text-charcoal">{e.area ?? "Fako"}</h2>

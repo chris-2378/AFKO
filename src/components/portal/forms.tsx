@@ -71,7 +71,7 @@ export function SignInForm({ next }: { next: string }) {
     <form
       action={action}
       onSubmit={() => setChangedSinceSubmit(false)}
-      className="rounded-[1.5rem] border border-mist/70 bg-white p-5 md:p-7"
+      className="rounded-[1.5rem] border border-mist/60 bg-white shadow-[0_14px_40px_-30px_rgb(34_42_94/0.6)] p-5 md:p-7"
     >
       <input type="hidden" name="next" value={next} />
       <div className="grid gap-3">
@@ -186,7 +186,7 @@ function GoogleSignIn({ next }: { next: string }) {
 export function ForgotPasswordForm() {
   const [state, action, pending] = useActionState(requestPasswordReset, undefined);
   return (
-    <form action={action} className="rounded-[1.5rem] border border-mist/70 bg-white p-5 md:p-7">
+    <form action={action} className="rounded-[1.5rem] border border-mist/60 bg-white shadow-[0_14px_40px_-30px_rgb(34_42_94/0.6)] p-5 md:p-7">
       <Field label="Email address">
         <input name="email" type="email" autoComplete="email" required className="field-input !pl-4" />
       </Field>
@@ -234,7 +234,7 @@ export function AlertDecision({ alertId, mode }: { alertId: string; mode: "propo
     <form action={action} className="mt-4">
       <input type="hidden" name="alertId" value={alertId} />
       {mode === "approved" ? (
-        <button type="submit" name="decision" value="end" disabled={pending} className="btn btn-dark w-full sm:w-auto">
+        <button type="submit" name="decision" value="end" disabled={pending} className="btn w-full bg-mint text-charcoal hover:bg-white sm:w-auto">
           {pending ? "Saving…" : "End this alert"}
         </button>
       ) : holding ? (
@@ -407,7 +407,7 @@ export function OrgSwitch({ orgId, field, label, value, danger }: { orgId: strin
         aria-checked={value}
         disabled={pending}
         title={state?.error}
-        className={`chip !min-h-9 gap-1.5 ${value ? (danger ? "!border-error !bg-error !text-white" : "chip-active") : ""} ${state?.error ? "!border-error" : ""}`}
+        className={`chip !min-h-9 gap-1.5 ${value ? (danger ? "!border-error !bg-error !text-white" : "!border-indigo !bg-indigo !text-mint") : ""} ${state?.error ? "!border-error" : ""}`}
       >
         <svg viewBox="0 0 16 16" className="size-3.5" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
           {value ? <path d="m3.5 8.5 3 3 6-7" strokeLinecap="round" strokeLinejoin="round" /> : <circle cx="8" cy="8" r="5" />}

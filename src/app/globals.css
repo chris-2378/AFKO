@@ -271,3 +271,25 @@ body {
   .line-pulse { display: none; }
   *, *::before, *::after { transition-duration: 0.01ms !important; }
 }
+
+/* Portal "live system" panel: deep indigo with a mint glow and a faint grid */
+.glow-panel {
+  background:
+    radial-gradient(120% 90% at 100% 0%, rgb(160 255 159 / 0.16), transparent 46%),
+    radial-gradient(90% 80% at 0% 100%, rgb(74 86 184 / 0.45), transparent 60%),
+    linear-gradient(140deg, #1a3449 0%, #222a5e 55%, #1e1e1e 100%);
+  border: 1px solid rgb(160 255 159 / 0.22);
+  box-shadow: 0 24px 60px -34px rgb(34 42 94 / 0.9), inset 0 1px 0 rgb(255 255 255 / 0.08);
+}
+.glow-panel::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(rgb(160 255 159 / 0.06) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(160 255 159 / 0.06) 1px, transparent 1px);
+  background-size: 28px 28px;
+  mask-image: linear-gradient(to bottom, black, transparent 85%);
+}
+.glow-panel > * { position: relative; }

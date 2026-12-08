@@ -13,7 +13,7 @@ export function ActiveTabRow({ children, label }: { children: React.ReactNode; l
     if (overflow > 0) nav.scrollLeft += overflow + 20;
   }, []);
   return (
-    <nav ref={ref} aria-label={label} className="-mx-5 flex gap-1.5 overflow-x-auto px-5 [scrollbar-width:none] md:mx-0 md:px-0">
+    <nav ref={ref} aria-label={label} className="-mx-5 flex gap-1.5 overflow-x-auto px-5 [scrollbar-width:none] md:mx-0 md:flex-wrap md:overflow-visible md:rounded-[1.4rem] md:border md:border-white/10 md:bg-white/5 md:p-1.5 md:backdrop-blur">
       {children}
     </nav>
   );

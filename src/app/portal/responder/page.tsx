@@ -65,7 +65,7 @@ export default async function ResponderPage() {
               </div>
             </section>
 
-            <section className="rounded-[1.5rem] border border-mist/70 bg-white p-5 md:p-6">
+            <section className="rounded-[1.5rem] border border-mist/60 bg-white shadow-[0_14px_40px_-30px_rgb(34_42_94/0.6)] p-5 md:p-6">
               <h2 className="font-display text-[1.4rem] text-charcoal">Affected neighbourhoods</h2>
               {alert.areas.length ? (
                 <ul className="mt-3 flex flex-wrap gap-2">

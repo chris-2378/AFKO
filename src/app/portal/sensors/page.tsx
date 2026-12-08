@@ -6,6 +6,9 @@ import { can } from "@/lib/auth/roles";
 import { requireMember } from "@/lib/auth/dal";
 import { supabaseSession } from "@/lib/supabase/session";
 
+import { getPulse } from "@/lib/data/pulse";
+import { GlowPanel, Icon, Ring, Stat, Svg } from "@/components/portal/viz";
+
 export const metadata: Metadata = { title: "Sensors · AFKO portal", robots: { index: false, follow: false } };
 
 export default async function SensorsPage() {
@@ -33,6 +36,7 @@ export default async function SensorsPage() {
     .filter((profile) => profile.roles?.includes("custodian"))
     .map((profile) => ({ id: profile.id, name: profile.full_name || "Custodian" }));
   const sensorRows = sensors ?? [];
+  const pulse = await getPulse();
   const custodianNames = new Map(custodians.map((custodian) => [custodian.id, custodian.name]));
   const assignedToMe = sensorRows.filter((sensor) => sensor.kind === "seismoscope" && sensor.custodian_id === member.id);
 
@@ -42,9 +46,31 @@ export default async function SensorsPage() {
       <main id="top">
         <PortalHeader member={member} current="sensors" title="Sensors" intro="Register instruments, assign seismoscope custodians and enter readings." />
         <section className="bg-paper px-5 pb-24 pt-8 md:pt-10">
+          <div className="mx-auto mb-6 grid max-w-[1080px] grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[minmax(0,1fr)_300px]">
+            <GlowPanel>
+              <p className="text-[0.72rem] font-bold uppercase tracking-[0.12em] text-mint">Network health · all of Fako</p>
+              <h2 className="mt-1 font-display text-[1.5rem] leading-tight">
+                {pulse.stations.offline ? `${pulse.stations.offline} station${pulse.stations.offline === 1 ? "" : "s"} offline` : "Every station is sending data"}
+              </h2>
+              <div className="mt-6 grid grid-cols-2 gap-4">
+                <Ring tone="dark" value={pulse.stations.working} max={pulse.stations.total} center={`${pulse.stations.working}/${pulse.stations.total}`} label="Seismic stations" caption="Online or degraded" />
+                <Ring tone="dark" value={pulse.scopes.working} max={pulse.scopes.total} center={`${pulse.scopes.working}/${pulse.scopes.total}`} label="Seismoscopes" caption="Online or degraded" />
+              </div>
+            </GlowPanel>
+            <div className="grid grid-cols-2 content-start gap-3 lg:grid-cols-1">
+              <Stat icon={<Svg>{Icon.antenna}</Svg>} value={sensorRows.length} label={manage ? `Registered by ${member.org.shortName}` : "Assigned to you"} hint="Instruments on this page" />
+              <Stat
+                icon={<Svg>{Icon.people}</Svg>}
+                accent="mint"
+                value={sensorRows.filter((x) => x.kind === "seismoscope" && x.custodian_id).length}
+                label="Seismoscopes with a custodian"
+                hint="Who enters the readings"
+              />
+            </div>
+          </div>
           <div className="mx-auto grid max-w-[1080px] grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_400px]">
             <div className="grid content-start gap-6">
-              <section className="rounded-[1.5rem] border border-mist/70 bg-white p-5 md:p-6" aria-labelledby="sensor-list-title">
+              <section className="rounded-[1.5rem] border border-mist/60 bg-white shadow-[0_14px_40px_-30px_rgb(34_42_94/0.6)] p-5 md:p-6" aria-labelledby="sensor-list-title">
                 <h2 id="sensor-list-title" className="font-display text-[1.5rem] text-charcoal">
                   {manage ? `Instruments for ${member.org.shortName}` : "Your assigned instruments"}
                 </h2>
@@ -84,7 +110,7 @@ export default async function SensorsPage() {
               </section>
 
               {read && (
-                <section className="rounded-[1.5rem] border border-mist/70 bg-white p-5 md:p-6" aria-labelledby="reading-title">
+                <section className="rounded-[1.5rem] border border-mist/60 bg-white shadow-[0_14px_40px_-30px_rgb(34_42_94/0.6)] p-5 md:p-6" aria-labelledby="reading-title">
                   <h2 id="reading-title" className="font-display text-[1.5rem] text-charcoal">
                     Enter a seismoscope reading
                   </h2>
@@ -109,7 +135,7 @@ export default async function SensorsPage() {
             </div>
 
             {manage && (
-              <aside className="content-start rounded-[1.5rem] border border-mist/70 bg-white p-5 md:p-6 lg:sticky lg:top-28 lg:self-start">
+              <aside className="content-start rounded-[1.5rem] border border-mist/60 bg-white shadow-[0_14px_40px_-30px_rgb(34_42_94/0.6)] p-5 md:p-6 lg:sticky lg:top-28 lg:self-start">
                 <h2 className="font-display text-[1.5rem] text-charcoal">Register an instrument</h2>
                 <p className="mb-4 mt-1 text-[0.9rem] text-slate">Only instruments inside the configured Fako monitoring area can be registered.</p>
                 <RegisterSensorForm custodians={custodians} />

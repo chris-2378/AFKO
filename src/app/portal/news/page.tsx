@@ -57,11 +57,11 @@ export default async function NewsPortalPage({ searchParams }: { searchParams: P
                 <h2 className="font-display text-[1.7rem] text-charcoal">Trending rumours</h2>
                 <p className="mt-1 text-[0.92rem] text-slate">Sent in by the public on the website and by SMS. Similar messages are grouped.</p>
                 {groups.length === 0 ? (
-                  <p className="mt-3 rounded-[1.5rem] border border-mist/70 bg-white p-6 text-slate">No rumours waiting.</p>
+                  <p className="mt-3 rounded-[1.5rem] border border-mist/60 bg-white shadow-[0_14px_40px_-30px_rgb(34_42_94/0.6)] p-6 text-slate">No rumours waiting.</p>
                 ) : (
                   <ol className="mt-3 grid gap-4">
                     {groups.map((g, i) => (
-                      <li key={g.ids[0]} className="rounded-[1.5rem] border border-mist/70 bg-white p-5 md:p-6">
+                      <li key={g.ids[0]} className="rounded-[1.5rem] border border-mist/60 bg-white shadow-[0_14px_40px_-30px_rgb(34_42_94/0.6)] p-5 md:p-6">
                         <p className="text-[0.82rem] font-semibold text-slate">
                           {g.count} {g.count === 1 ? "person" : "people"}
                           {g.sms ? ` · ${g.sms} by SMS` : ""}
@@ -100,7 +100,7 @@ export default async function NewsPortalPage({ searchParams }: { searchParams: P
                 {(own.data ?? []).length === 0 ? (
                   <p className="mt-2 text-slate">Nothing yet.</p>
                 ) : (
-                  <ul className="mt-3 divide-y divide-mist/60 rounded-[1.5rem] border border-mist/70 bg-white">
+                  <ul className="mt-3 divide-y divide-mist/60 rounded-[1.5rem] border border-mist/60 bg-white shadow-[0_14px_40px_-30px_rgb(34_42_94/0.6)]">
                     {(own.data ?? []).map((p) => (
                       <li key={p.id} className="flex flex-col gap-2 px-5 py-4 sm:flex-row sm:items-center sm:gap-4">
                         <div className="min-w-0 flex-1">
@@ -121,13 +121,13 @@ export default async function NewsPortalPage({ searchParams }: { searchParams: P
             </div>
 
             <aside className="grid content-start gap-5">
-              <div className="rounded-[1.5rem] border border-mist/70 bg-white p-5 md:p-6">
+              <div className="rounded-[1.5rem] border border-mist/60 bg-white shadow-[0_14px_40px_-30px_rgb(34_42_94/0.6)] p-5 md:p-6">
                 <h2 className="font-display text-[1.4rem] text-charcoal">New post</h2>
                 <div className="mt-3">
                   <PostForm orgName={org} />
                 </div>
               </div>
-              <details className="rounded-[1.5rem] border border-mist/70 bg-white p-5 md:p-6">
+              <details className="rounded-[1.5rem] border border-mist/60 bg-white shadow-[0_14px_40px_-30px_rgb(34_42_94/0.6)] p-5 md:p-6">
                 <summary className="cursor-pointer font-display text-[1.25rem] text-charcoal">Check a rumour not in the queue</summary>
                 <div className="mt-3">
                   <RumourCheckForm ids={[]} rumour="" />

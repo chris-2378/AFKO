@@ -60,7 +60,7 @@ export default async function EventDetailsPage({ params }: PageProps<"/portal/ev
               Back to analyst map
             </Link>
 
-            <section className="grid gap-4 rounded-[1.5rem] border border-mist/70 bg-white p-5 md:grid-cols-2 md:p-6">
+            <section className="grid gap-4 rounded-[1.5rem] border border-mist/60 bg-white shadow-[0_14px_40px_-30px_rgb(34_42_94/0.6)] p-5 md:grid-cols-2 md:p-6">
               <div>
                 <p className="text-[0.75rem] font-bold uppercase tracking-[0.08em] text-slate">Event · version {event.version}{event.version > 1 ? " · Updated" : ""}</p>
                 <h2 className="mt-1 font-display text-[1.6rem] leading-tight text-charcoal">{event.area}</h2>
@@ -88,7 +88,7 @@ export default async function EventDetailsPage({ params }: PageProps<"/portal/ev
             </section>
 
             {/* FR-ORG-04 / SRS 5.3: confidence by source */}
-            <section className="rounded-[1.5rem] border border-mist/70 bg-white p-5 md:p-6">
+            <section className="rounded-[1.5rem] border border-mist/60 bg-white shadow-[0_14px_40px_-30px_rgb(34_42_94/0.6)] p-5 md:p-6">
               <h2 className="font-display text-[1.4rem] text-charcoal">Confidence by source</h2>
               <p className="mt-1 text-[0.85rem] text-slate">C = 0.5 × S (stations) + 0.2 × K (seismoscopes) + 0.3 × P (people) = {event.confidence.toFixed(2)}</p>
               <div className="mt-4 grid gap-3 md:grid-cols-3">
@@ -115,7 +115,7 @@ export default async function EventDetailsPage({ params }: PageProps<"/portal/ev
             </section>
 
             {(b.scopeReadings?.length ?? 0) > 0 && (
-              <section className="rounded-[1.5rem] border border-mist/70 bg-white p-5 md:p-6">
+              <section className="rounded-[1.5rem] border border-mist/60 bg-white shadow-[0_14px_40px_-30px_rgb(34_42_94/0.6)] p-5 md:p-6">
                 <h2 className="font-display text-[1.4rem] text-charcoal">Seismoscope readings</h2>
                 <ul className="mt-3 grid gap-2 sm:grid-cols-2">
                   {b.scopeReadings!.map((r) => (
@@ -133,7 +133,7 @@ export default async function EventDetailsPage({ params }: PageProps<"/portal/ev
 
             {/* FR-FUS-07 */}
             {(b.elevationBands?.length ?? 0) > 0 && (
-              <section className="rounded-[1.5rem] border border-mist/70 bg-white p-5 md:p-6">
+              <section className="rounded-[1.5rem] border border-mist/60 bg-white shadow-[0_14px_40px_-30px_rgb(34_42_94/0.6)] p-5 md:p-6">
                 <h2 className="font-display text-[1.4rem] text-charcoal">Felt intensity by elevation</h2>
                 <p className="mt-1 text-[0.85rem] text-slate">Consistent reports, grouped by height on the mountain (SRTM elevation grid).</p>
                 <div className="mt-4 grid gap-2">
@@ -152,7 +152,7 @@ export default async function EventDetailsPage({ params }: PageProps<"/portal/ev
               </section>
             )}
 
-            <section className="rounded-[1.5rem] border border-mist/70 bg-white p-5 md:p-6">
+            <section className="rounded-[1.5rem] border border-mist/60 bg-white shadow-[0_14px_40px_-30px_rgb(34_42_94/0.6)] p-5 md:p-6">
               <h2 className="font-display text-[1.4rem] text-charcoal">Arrival times and fit</h2>
               {arrivals.length === 0 ? (
                 <p className="mt-2 text-[0.9rem] text-slate">No station picks are linked to this event.</p>
@@ -184,7 +184,7 @@ export default async function EventDetailsPage({ params }: PageProps<"/portal/ev
               </p>
             </section>
 
-            <section className="rounded-[1.5rem] border border-mist/70 bg-white p-5 md:p-6">
+            <section className="rounded-[1.5rem] border border-mist/60 bg-white shadow-[0_14px_40px_-30px_rgb(34_42_94/0.6)] p-5 md:p-6">
               <h2 className="font-display text-[1.4rem] text-charcoal">Evidence timeline</h2>
               {evidence.length === 0 ? (
                 <p className="mt-2 text-[0.9rem] text-slate">No evidence is currently linked to this event.</p>
@@ -228,7 +228,7 @@ export default async function EventDetailsPage({ params }: PageProps<"/portal/ev
               )}
             </section>
 
-            <section className="rounded-[1.5rem] border border-mist/70 bg-white p-5 md:p-6">
+            <section className="rounded-[1.5rem] border border-mist/60 bg-white shadow-[0_14px_40px_-30px_rgb(34_42_94/0.6)] p-5 md:p-6">
               <h2 className="font-display text-[1.4rem] text-charcoal">Version history</h2>
               <ol className="mt-3 grid gap-3">
                 <li className="rounded-xl bg-paper p-4">

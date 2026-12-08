@@ -24,7 +24,7 @@ export function PortalHeader({ member, current, title, intro, children }: { memb
   ];
   return (
     <PageHeader title={title} intro={intro}>
-      <div className="mt-7 flex flex-col gap-4 border-t border-white/12 pt-5 md:flex-row md:items-center md:justify-between">
+      <div className="mt-7 flex flex-col gap-4 border-t border-white/12 pt-5 md:flex-col-reverse">
         <ActiveTabRow label="Portal">
           {links
             .filter((l) => l.show)
@@ -34,7 +34,7 @@ export function PortalHeader({ member, current, title, intro, children }: { memb
                 href={l.href}
                 aria-current={l.id === current ? "page" : undefined}
                 className={`shrink-0 rounded-full px-3.5 py-2 text-[0.9rem] font-semibold transition-colors ${
-                  l.id === current ? "bg-white text-charcoal" : "text-white hover:bg-white/12"
+                  l.id === current ? "bg-mint text-charcoal shadow-[0_0_18px_-4px_rgb(160_255_159/0.7)]" : "text-white hover:bg-white/12"
                 }`}
               >
                 {l.label}

@@ -9,6 +9,13 @@ import { agoFrom } from "@/lib/reports";
 import { smsProvider, smsSandbox } from "@/lib/sms/provider";
 import { smsWebhookConfigured } from "@/lib/sms/webhook";
 import { supabaseAdmin } from "@/lib/supabase/server";
+import { GlowPanel, Icon, Panel, Ring, Stat, Svg } from "@/components/portal/viz";
+
+function perQuarterTotals(rows: { quarter_id: string }[]) {
+  const m = new Map<string, number>();
+  for (const r of rows) m.set(r.quarter_id, (m.get(r.quarter_id) ?? 0) + 1);
+  return [...m.values()];
+}
 
 export const metadata: Metadata = { title: "SMS · AFKO portal", robots: { index: false, follow: false } };
 
@@ -46,6 +53,11 @@ export default async function SmsPage() {
     subscribers: new Set((subs.data ?? []).filter((s) => s.kind === "subscriber" && s.quarter_id === q.id).map((s) => s.id)).size,
     relays: relays.filter((r) => r.quarter_id === q.id).length,
   })).filter((x) => x.subscribers || x.relays);
+  const latest = sent[0] ? ((sent[0].alert_deliveries as Delivery[] | null) ?? []).filter((d) => d.channel !== "app") : [];
+  const reached = latest.filter((d) => ["sent", "delivered", "confirmed"].includes(d.status)).length;
+  const confirmedN = latest.filter((d) => d.status === "confirmed").length;
+  const subscriberPhones = new Set((subs.data ?? []).filter((s) => s.kind === "subscriber").map((s) => s.phone_masked)).size;
+  const maxReach = Math.max(1, ...perQuarterTotals(subs.data ?? []));
   const provider = smsProvider();
   const webhookConfigured = smsWebhookConfigured();
 
@@ -75,6 +87,31 @@ export default async function SmsPage() {
               )}
             </div>
 
+            <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[minmax(0,1fr)_300px]">
+              <GlowPanel>
+                <p className="text-[0.72rem] font-bold uppercase tracking-[0.12em] text-mint">Latest alert · delivery</p>
+                <h2 className="mt-1 font-display text-[1.5rem] leading-tight">{latest.length ? `${reached} of ${latest.length} phones reached` : "No alert sent yet"}</h2>
+                <p className="mt-1 text-[0.86rem] text-mist">Subscribers and relays reply OK when the message reaches them.</p>
+                <div className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-3">
+                  <Ring tone="dark" value={reached} max={latest.length} label="Sent" caption="Accepted by the network" />
+                  <Ring tone="dark" value={confirmedN} max={latest.length} label="Confirmed" caption="Replied OK" />
+                  <Ring
+                    tone="dark"
+                    value={latest.filter((d) => d.channel === "relay").length}
+                    max={latest.length}
+                    center={String(latest.filter((d) => d.channel === "relay").length)}
+                    label="Relays"
+                    caption="Pass it on by voice"
+                  />
+                </div>
+              </GlowPanel>
+              <div className="grid grid-cols-2 content-start gap-3 sm:grid-cols-3 lg:grid-cols-1">
+                <Stat icon={<Svg>{Icon.message}</Svg>} accent="orange" value={subscriberPhones} label="Subscriber phones" hint="Joined with JOIN, left with STOP" />
+                <Stat icon={<Svg>{Icon.people}</Svg>} accent="mint" value={relays.length} label="Community relays" hint="Chiefs and quarter heads" />
+                <Stat icon={<Svg>{Icon.building}</Svg>} value={perQuarter.length} label="Quarters covered" hint={`of ${QUARTERS.length} in Fako`} />
+              </div>
+            </div>
+
             <div>
               <h2 className="font-display text-[1.7rem] text-charcoal">Alerts sent</h2>
               {sent.length === 0 ? (
@@ -86,7 +123,8 @@ export default async function SmsPage() {
                     const count = (s: string) => ds.filter((d) => d.status === s).length;
                     const org = (a.organisations as unknown as { short_name: string } | null)?.short_name;
                     return (
-                      <article key={a.id} className="rounded-[1.5rem] border border-mist/70 bg-white p-5 md:p-6">
+                      <article key={a.id} className="relative overflow-hidden rounded-[1.5rem] border border-mist/60 bg-white p-5 shadow-[0_14px_40px_-30px_rgb(34_42_94/0.6)] md:p-6">
+                        <span aria-hidden="true" className={`absolute inset-y-0 left-0 w-1 ${a.level === "red" ? "bg-error" : a.level === "yellow" ? "bg-watch" : "bg-mint"}`} />
                         <div className="flex flex-wrap items-center gap-3">
                           <AlertBadge level={a.level} />
                           <span className="text-[0.85rem] text-slate">
@@ -94,13 +132,17 @@ export default async function SmsPage() {
                           </span>
                         </div>
                         <p className="mt-2 text-[0.9rem] text-slate">Areas: {(a.areas ?? []).join(", ")}</p>
+                        <div className="mt-4 flex flex-wrap items-center gap-5">
+                          <Ring size={72} value={count("sent") + count("delivered") + count("confirmed")} max={ds.length} label="Sent" />
+                          <Ring size={72} value={count("confirmed")} max={ds.length} label="Confirmed" />
+                        </div>
                         <p className="mt-3 text-[0.95rem] font-semibold text-charcoal">
-                          {ds.length} SMS · {count("sent") + count("delivered")} sent · {count("confirmed")} confirmed
+                          {ds.length} messages · {count("sent") + count("delivered")} sent · {count("confirmed")} confirmed
                           {count("failed") ? ` · ${count("failed")} failed` : ""}
                           {count("not_sent") ? ` · ${count("not_sent")} not sent` : ""}
                         </p>
                         {ds.length > 0 && (
-                          <ul className="mt-3 divide-y divide-mist/60 rounded-2xl border border-mist/60">
+                          <ul className="mt-3 max-h-72 divide-y divide-mist/60 overflow-y-auto rounded-2xl border border-mist/60">
                             {ds.map((d) => (
                               <li key={d.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 text-[0.88rem]">
                                 <span className="min-w-0 flex-1 text-charcoal">
@@ -123,31 +165,39 @@ export default async function SmsPage() {
             </div>
 
             <div className="grid gap-5 lg:grid-cols-2">
-              <div className="rounded-[1.5rem] border border-mist/70 bg-white p-5 md:p-6">
-                <h2 className="font-display text-[1.4rem] text-charcoal">Who gets alerts</h2>
-                <p className="mt-1 text-[0.88rem] text-slate">People join by sending JOIN and their quarter or town, and leave with STOP.</p>
+              <Panel kicker="Reach by quarter" title="Who gets alerts" accent="orange">
+                <p className="-mt-2 text-[0.88rem] text-slate">People join by sending JOIN and their quarter or town, and leave with STOP.</p>
                 {perQuarter.length === 0 ? (
                   <p className="mt-3 text-slate">Nobody yet.</p>
                 ) : (
                   <ul className="mt-3 divide-y divide-mist/60 text-[0.9rem]">
                     {perQuarter.map(({ q, subscribers, relays: r }) => (
-                      <li key={q.id} className="flex justify-between gap-3 py-2">
-                        <span className="text-charcoal">
-                          {q.name}, {q.town}
+                      <li key={q.id} className="py-2.5">
+                        <span className="flex justify-between gap-3">
+                          <span className="text-charcoal">
+                            {q.name}, {q.town}
+                          </span>
+                          <span className="tabular-nums text-slate">
+                            {subscribers} {subscribers === 1 ? "person" : "people"}
+                            {r ? ` · ${r} ${r === 1 ? "relay" : "relays"}` : ""}
+                          </span>
                         </span>
-                        <span className="tabular-nums text-slate">
-                          {subscribers} {subscribers === 1 ? "person" : "people"}
-                          {r ? ` · ${r} ${r === 1 ? "relay" : "relays"}` : ""}
+                        <span className="mt-1.5 flex h-2 gap-[2px] overflow-hidden rounded-full bg-[#e6e8f0]" aria-hidden="true">
+                          {subscribers > 0 && <span className="h-full rounded-full bg-indigo" style={{ width: `${(subscribers / maxReach) * 100}%` }} />}
+                          {r > 0 && <span className="h-full rounded-full bg-orange" style={{ width: `${(r / maxReach) * 100}%` }} />}
                         </span>
                       </li>
                     ))}
                   </ul>
                 )}
-              </div>
+                <p className="mt-3 flex gap-4 text-[0.78rem] text-slate">
+                  <span className="flex items-center gap-1.5"><span aria-hidden="true" className="size-2.5 rounded-full bg-indigo" />People</span>
+                  <span className="flex items-center gap-1.5"><span aria-hidden="true" className="size-2.5 rounded-full bg-orange" />Relays</span>
+                </p>
+              </Panel>
 
-              <div className="rounded-[1.5rem] border border-mist/70 bg-white p-5 md:p-6">
-                <h2 className="font-display text-[1.4rem] text-charcoal">Community relays</h2>
-                <p className="mt-1 text-[0.88rem] text-slate">Chiefs and quarter heads. They get every alert for their quarter, and every Danger alert.</p>
+              <Panel kicker="Relays" title="Community relays" accent="mint">
+                <p className="-mt-2 text-[0.88rem] text-slate">Chiefs and quarter heads. They get every alert for their quarter, and every Danger alert.</p>
                 {relays.length === 0 ? (
                   <p className="mt-3 text-slate">No relays yet.</p>
                 ) : (
@@ -170,11 +220,11 @@ export default async function SmsPage() {
                     </div>
                   </details>
                 )}
-              </div>
+              </Panel>
             </div>
 
             {admin && (
-              <div className="rounded-[1.5rem] border border-mist/70 bg-white p-5 md:p-6">
+              <div className="rounded-[1.5rem] border border-mist/60 bg-white shadow-[0_14px_40px_-30px_rgb(34_42_94/0.6)] p-5 md:p-6">
                 <h2 className="font-display text-[1.4rem] text-charcoal">Test phone</h2>
                 <p className="mt-1 text-[0.88rem] text-slate">
                   Handled exactly like a real SMS (reports, JOIN, STATUS, OK, RUMOUR). The reply is shown here instead of being sent.
@@ -186,7 +236,7 @@ export default async function SmsPage() {
             )}
 
             {admin && (
-              <div className="rounded-[1.5rem] border border-mist/70 bg-white p-5 md:p-6">
+              <div className="rounded-[1.5rem] border border-mist/60 bg-white shadow-[0_14px_40px_-30px_rgb(34_42_94/0.6)] p-5 md:p-6">
                 <h2 className="font-display text-[1.4rem] text-charcoal">USSD test phone</h2>
                 <p className="mt-1 text-[0.88rem] text-slate">
                   The USSD menu for phones without data: report, status, alerts. Handled exactly like a real USSD session.
@@ -202,10 +252,11 @@ export default async function SmsPage() {
               {(msgs.data ?? []).length === 0 ? (
                 <p className="mt-2 text-slate">No SMS yet.</p>
               ) : (
-                <ul className="mt-3 divide-y divide-mist/60 rounded-[1.5rem] border border-mist/70 bg-white">
+                <ul className="mt-3 max-h-[520px] divide-y divide-mist/60 overflow-y-auto rounded-[1.5rem] border border-mist/60 bg-white shadow-[0_14px_40px_-30px_rgb(34_42_94/0.6)]">
                   {(msgs.data ?? []).map((m) => (
                     <li key={m.id} className="grid gap-1 px-5 py-3 text-[0.88rem] sm:grid-cols-[150px_1fr_auto] sm:gap-4">
-                      <span className="tabular-nums text-slate">
+                      <span className="flex items-center gap-2 tabular-nums text-slate">
+                        <span aria-hidden="true" className={`size-2 shrink-0 rounded-full ${m.direction === "in" ? "bg-orange" : "bg-indigo"}`} />
                         {m.direction === "in" ? "From" : "To"} {m.phone_masked}
                       </span>
                       <span className={`min-w-0 break-words ${m.direction === "in" ? "font-semibold text-charcoal" : "text-slate"}`}>{m.text}</span>

@@ -10,6 +10,7 @@ import { can } from "@/lib/auth/roles";
 import { agoFrom } from "@/lib/reports";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { supabaseSession } from "@/lib/supabase/session";
+import { Ring } from "@/components/portal/viz";
 
 export const metadata: Metadata = { title: "Alerts · AFKO portal", robots: { index: false, follow: false } };
 
@@ -122,7 +123,7 @@ export default async function AlertsPage({ searchParams }: { searchParams: Promi
             {history.length > 0 && (
               <div>
                 <h2 className="font-display text-[1.7rem] text-charcoal">Earlier decisions</h2>
-                <ul className="mt-3 divide-y divide-mist/60 rounded-[1.5rem] border border-mist/70 bg-white">
+                <ul className="mt-3 divide-y divide-mist/60 rounded-[1.5rem] border border-mist/60 bg-white shadow-[0_14px_40px_-30px_rgb(34_42_94/0.6)]">
                   {history.map((a) => (
                     <li key={a.id} className="flex flex-col gap-1 px-5 py-4 sm:flex-row sm:items-center sm:gap-4">
                       <AlertBadge level={a.level} />
@@ -149,37 +150,62 @@ export default async function AlertsPage({ searchParams }: { searchParams: Promi
 function AlertCard({ a, ago, by, children }: { a: Row; ago: (iso: string | null) => string; by: string; children?: React.ReactNode }) {
   const e = a.events;
   const b = e?.breakdown ?? {};
+  const live = a.status === "approved";
+  const tone = live ? "dark" : "light";
+  const stripe = a.level === "red" ? "bg-error" : a.level === "yellow" ? "bg-watch" : "bg-mint";
   return (
-    <article className="rounded-[1.5rem] border border-mist/70 bg-white p-5 md:p-6">
-      <div className="flex flex-wrap items-center gap-3">
-        <AlertBadge level={a.level} />
-        <span className="text-[0.85rem] text-slate">
-          {a.status === "approved" ? `Approved by ${by} · ${ago(a.decided_at)}` : `Proposed ${ago(a.proposed_at)} by the fusion engine`}
-        </span>
-      </div>
-      <p className="mt-3 text-[1.05rem] font-semibold text-charcoal">{a.message}</p>
-      <p className="mt-1 text-[0.9rem] text-slate">Areas: {a.areas.length ? a.areas.join(", ") : "Fako"}</p>
-      {e && (
-        <div className="mt-4 rounded-2xl bg-paper p-4 text-[0.88rem] text-charcoal">
-          <p className="font-semibold">
-            {e.status} · {e.area} · v{e.version}
+    <article
+      className={`relative min-w-0 overflow-hidden rounded-[1.5rem] p-5 md:p-6 ${
+        live ? "glow-panel text-white" : "border border-mist/60 bg-white shadow-[0_14px_40px_-30px_rgb(34_42_94/0.6)]"
+      }`}
+    >
+      <span aria-hidden="true" className={`absolute inset-y-0 left-0 w-1.5 ${stripe}`} />
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[minmax(0,1fr)_auto]">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-3">
+            <AlertBadge level={a.level} />
+            <span className={`text-[0.85rem] ${live ? "text-mist" : "text-slate"}`}>
+              {live ? `Approved by ${by} · ${ago(a.decided_at)}` : `Proposed ${ago(a.proposed_at)} by the fusion engine`}
+            </span>
+          </div>
+          <p className={`mt-3 text-[1.05rem] font-semibold ${live ? "text-white" : "text-charcoal"}`}>{a.message}</p>
+          <p className="mt-2 flex flex-wrap gap-1.5">
+            {(a.areas.length ? a.areas : ["Fako"]).map((q) => (
+              <span key={q} className={`rounded-full px-2.5 py-0.5 text-[0.78rem] font-semibold ${live ? "bg-white/10 text-white" : "bg-indigo/8 text-indigo"}`}>
+                {q}
+              </span>
+            ))}
           </p>
-          <p className="mt-1 text-slate">
-            Confidence {e.confidence.toFixed(2)} · {e.magnitude != null ? `M ${e.magnitude.toFixed(1)} (indicative) · ` : ""}
-            {e.max_mmi != null ? `felt up to MMI ${e.max_mmi.toFixed(1)}` : "not felt"}
-          </p>
-          <p className="text-slate">
-            Stations {b.stationsTriggered ?? 0} of {b.stationsWorking ?? 0} · seismoscopes agreeing {b.seismoscopesAgree ?? 0} of {b.seismoscopesWithReading ?? 0} · {b.reportsCounted ?? 0} reports from {b.quarters ?? 0}{" "}
-            {b.quarters === 1 ? "quarter" : "quarters"}
-          </p>
+          {e && (
+            <p className={`mt-3 text-[0.86rem] ${live ? "text-mist" : "text-slate"}`}>
+              <span className={`font-semibold ${live ? "text-white" : "text-charcoal"}`}>{e.status}</span> · {e.area} · v{e.version}
+              {e.magnitude != null ? ` · M ${e.magnitude.toFixed(1)} (indicative)` : ""}
+              {e.max_mmi != null ? ` · felt up to MMI ${e.max_mmi.toFixed(1)}` : " · not felt"} · {b.reportsCounted ?? 0} reports from {b.quarters ?? 0}{" "}
+              {b.quarters === 1 ? "quarter" : "quarters"}
+            </p>
+          )}
+          {a.event_id && (
+            <Link href={`/portal/events/${a.event_id}`} className={`mt-3 inline-flex text-sm font-semibold underline underline-offset-2 ${live ? "text-mint" : "text-indigo"}`}>
+              Review event evidence and history
+            </Link>
+          )}
+          {children}
         </div>
-      )}
-      {a.event_id && (
-        <Link href={`/portal/events/${a.event_id}`} className="mt-3 inline-flex text-sm font-semibold text-indigo underline underline-offset-2">
-          Review event evidence and history
-        </Link>
-      )}
-      {children}
+        {e && (
+          <div className={`grid grid-cols-3 gap-3 self-start rounded-2xl p-4 ${live ? "border border-white/10 bg-white/5" : "bg-paper"}`}>
+            <Ring tone={tone} size={84} value={Math.round(e.confidence * 100)} max={100} center={e.confidence.toFixed(2)} label="Confidence" />
+            <Ring tone={tone} size={84} value={b.stationsTriggered ?? 0} max={b.stationsWorking ?? 0} center={`${b.stationsTriggered ?? 0}/${b.stationsWorking ?? 0}`} label="Stations" />
+            <Ring
+              tone={tone}
+              size={84}
+              value={b.seismoscopesAgree ?? 0}
+              max={b.seismoscopesWithReading ?? 0}
+              center={`${b.seismoscopesAgree ?? 0}/${b.seismoscopesWithReading ?? 0}`}
+              label="Seismoscopes"
+            />
+          </div>
+        )}
+      </div>
     </article>
   );
 }
