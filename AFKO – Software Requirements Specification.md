@@ -632,19 +632,19 @@ Sign-in is by email and password or Google, for existing members only. There is 
 
 ### 10.9 Test results (Dec 8, 2026)
 
-**Scenarios** (run with the simulator against the production build):
+**Scenarios** (run with the simulator against the live site, https://afko-rouge.vercel.app):
 
 | # | Result |
 | --- | --- |
-| 1 | Pass. 4 picks, 50 reports, 3 seismoscope readings and 5 phone summaries, all fused into one event: Confirmed felt event, confidence 0.93 (High), location error 0.19 km |
-| 2 | Pass. 15 SMS reports from Down Beach: "Suspected prank: held", confidence 0.15, hidden, no alert proposed |
+| 1 | Pass. 4 picks, 50 reports, 3 seismoscope readings and 5 phone summaries, all fused into one event: Confirmed felt event, confidence 0.93 (High), location error 0.65 km (0.19 km on an earlier local run; the simulator adds random timing noise) |
+| 2 | Pass. 15 SMS reports from Down Beach: "Suspected prank: held", hidden, no alert proposed |
 | 3 | Pass. One station alone: Noise, hidden, no proposal |
 | 4 | Pass. The relay file skipped the report already sent; the late seismoscope reading re-scored the same event from 0.55 to 0.88 and it shows "Updated" |
-| 5 | Pass through the real portal: approver approved Yellow, the public cases page showed "Watch" at the next refresh, deliveries were created for 3 subscribers and 4 relays in the affected quarters, the UB verdict and a False rumour check appeared on the public news page. Each publish step took about 5–7 seconds from this machine |
+| 5 | Pass, through the real portal in a browser. The approver approved Yellow; the public cases page showed "Watch" 3.3 s after the click. The alert went out by SMS through the Africa's Talking sandbox to the 4 subscriber numbers in the affected quarters (10 subscriptions) and the 4 community relays. UB published a verdict, and a False rumour check appeared on the public news page 4.8 s after the publish click |
 | 6 | Pass. Two stations: located, "Lower precision", all three sources in one event |
 | History | 10 background events over 7 days; the busy last 24 hours is flagged above the baseline |
 
-**Checklist API checks** (`scripts/acceptance.mjs`), 17 of 17 passed:
+**Checklist API checks** (`scripts/acceptance.mjs`), 17 of 17 passed on the live site and on the local build:
 
 - Station picks with a missing field or an unknown station are rejected with a clear message, and ingest without the key is refused.
 - The CSV seismoscope summary is stored with clock source, battery and data quality.
@@ -660,7 +660,7 @@ Sign-in is by email and password or Google, for existing members only. There is 
 - 15 trusted reports from 3 quarters with no instruments give "Unverified felt report: readings requested" and no alert.
 - The light page is 4.7 KB with no scripts, and its form submits a report.
 
-**Performance:** the engine scores 1,000 records in 42–96 ms (NFR-PER-03). A full fusion run, including database reads and writes, took 5–7 s from a laptop in Cameroon because each database round trip took 250–900 ms there. On Vercel, close to the database, it is shorter.
+**Performance:** the engine scores 1,000 records in 42–96 ms (NFR-PER-03). On the live site a full fusion run, including database reads and writes, takes 1.4–2.0 s, so new station evidence reaches the map well within 10 s (NFR-PER-01). From a laptop running the server locally in Cameroon it took 5–7 s, because each database round trip took 250–900 ms there.
 
 **Unit tests:** `node --test scripts/acceptance.test.mjs`, 8 of 8 passed.
 
@@ -668,7 +668,7 @@ Sign-in is by email and password or Google, for existing members only. There is 
 
 ### 10.10 Known limits and set-up still needed
 
-- **Real SMS sending** needs `AT_API_KEY` (Africa's Talking sandbox key) in Vercel. Without it, alert deliveries are recorded as "Not sent" and nothing else breaks.
+- **Real SMS sending** works on the live site through the Africa's Talking sandbox (`AT_API_KEY` is set in Vercel). A local copy without the key records deliveries as "Not sent", and nothing else breaks. Moving to real phones needs a production Africa's Talking account and sender ID.
 - **`CRON_SECRET`** in Vercel enables the daily clean-up route; without it the clean-up still runs once a day when a report arrives.
 - **Contact email and phone** on the site are placeholders (`src/lib/constants.ts`).
 - **Demo data:** the organisations and their verdicts are demo accounts and placeholders, marked "(demo account)"; no real partner agreement exists. Station positions come from the demo scenario.

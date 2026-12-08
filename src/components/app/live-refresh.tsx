@@ -49,7 +49,10 @@ export function LiveRefresh({ label = "Live" }: { label?: string }) {
     <p className="inline-flex items-center gap-2 text-[0.8rem] text-slate" role="status" aria-live="off">
       <span className={`size-2 rounded-full ${connected && !lowPower ? "animate-pulse bg-forest" : "bg-slate/50"}`} aria-hidden="true" />
       {lowPower ? "Battery saver: refreshing every 2 minutes" : connected ? label : "Checking every 20 s"} · updated{" "}
-      {new Date(updatedAt).toLocaleTimeString([], { timeStyle: "short" })}
+      {/* the server renders in UTC, the phone in local time: the first render may differ */}
+      <time suppressHydrationWarning dateTime={new Date(updatedAt).toISOString()}>
+        {new Date(updatedAt).toLocaleTimeString([], { timeStyle: "short" })}
+      </time>
     </p>
   );
 }
