@@ -1,0 +1,78 @@
+# Supabase authentication setup
+
+AFKO currently supports email/password sign-in, email invitations, and password recovery. Public sign-up is disabled. Google sign-in is shown as a disabled placeholder and must remain disabled until the hosted domain is ready.
+
+## Application URL
+
+Set `APP_SITE_URL` to the canonical app origin:
+
+- Local development: `http://localhost:3000`
+- Production: the HTTPS origin assigned by the hosting provider
+
+Do not include a path or trailing route. The app builds its email callback URL from this origin and rejects non-HTTPS production URLs.
+
+## Supabase Dashboard
+
+In **Authentication → Sign In / Providers**:
+
+1. Keep **Email** enabled and require email confirmation.
+2. Set the minimum password length to at least 12 characters.
+3. Keep Google disabled for now.
+
+In **Authentication → URL Configuration**:
+
+1. Set the Site URL to `http://localhost:3000` for local testing.
+2. Add `http://localhost:3000/auth/callback` to the redirect URL allow list.
+3. When hosting, set `APP_SITE_URL` and the Supabase Site URL to the exact HTTPS host, and add `https://<host>/auth/callback`. Avoid broad production wildcards.
+
+In **Authentication → SMTP Settings**, configure a verified sender and production SMTP provider. The app's `SMTP_HOST`, `SMTP_USER`, and related variables are currently used by the public contact form; they do not configure Supabase Auth email.
+
+## Email templates
+
+The server-rendered app uses Supabase's one-time `token_hash` verification flow. Update the **Invite user** template so its link points to the app callback:
+
+```html
+<h2>You have been invited to AFKO</h2>
+<p>Confirm your email address and choose a password to activate your portal account.</p>
+<p><a href="{{ .RedirectTo }}&amp;token_hash={{ .TokenHash }}&amp;type=invite">Accept invitation</a></p>
+```
+
+Update the **Reset password** template similarly:
+
+```html
+<h2>Reset your AFKO password</h2>
+<p>Use this one-time link to choose a new password.</p>
+<p><a href="{{ .RedirectTo }}&amp;token_hash={{ .TokenHash }}&amp;type=recovery">Reset password</a></p>
+<p>If you did not request this, ignore this email.</p>
+```
+
+These templates rely on the redirect URL supplied by the app, which already includes the safe `/portal/set-password` destination. Do not replace it with a user-controlled URL or expose Supabase service-role credentials.
+
+## First super-admin account
+
+The existing super-admin account was provisioned already. Use **Forgot password?** on the sign-in page to receive a reset link, then set a private password. Do not create a public sign-up route or grant super-admin status from the browser.
+
+## Acceptance check
+
+1. Request a reset link for the existing super-admin account.
+2. Open it and confirm it returns to AFKO's set-password page.
+3. Set a password of at least 12 characters and sign in.
+4. As super admin, create a partner organisation with a first-admin email. Confirm that admin receives an invitation, sets a password, and can sign in with only the assigned organisation role.
+5. Confirm the new member's pending-email status clears after accepting the invite.
+
+The Google button should remain disabled during these checks.
+
+## Role-based portal acceptance
+
+After invitation delivery is working, invite one confirmed test account per role and verify both allowed and denied actions:
+
+| Role | Should work | Should be denied |
+| --- | --- | --- |
+| Organisation admin | Manage members and sensors in their own organisation | Approve alerts; publish verdicts or news |
+| Analyst | View the analyst map, import relay files, publish their organisation's verdict | Approve alerts; manage members |
+| Approver | Review proposals, approve or hold alerts, view SMS status | Publish verdicts or news; manage members |
+| Communications officer | Publish news and rumour checks under their own organisation | Approve alerts |
+| Seismoscope custodian | View sensors and submit readings | Manage sensors; view the combined analyst map |
+| Responder | View the responder page and map when the organisation permits combined data | Approve alerts |
+
+Also verify that an unauthenticated visitor is sent to sign-in, a suspended organisation has no portal access, and an organisation admin cannot view or modify another organisation's members. The role and callback policy checks can be run locally with `npm run test:acceptance`; this does not send email or alter Supabase data.

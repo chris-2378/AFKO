@@ -1,0 +1,185 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { AlertBadge } from "@/components/app/alert-status";
+import { Navbar } from "@/components/navbar";
+import { AlertDecision } from "@/components/portal/forms";
+import { PortalHeader } from "@/components/portal/portal-header";
+import { requireMember } from "@/lib/auth/dal";
+import { can } from "@/lib/auth/roles";
+import { agoFrom } from "@/lib/reports";
+import { supabaseAdmin } from "@/lib/supabase/server";
+import { supabaseSession } from "@/lib/supabase/session";
+
+export const metadata: Metadata = { title: "Alerts · AFKO portal", robots: { index: false, follow: false } };
+
+type Row = {
+  id: string;
+  event_id: string | null;
+  level: "green" | "yellow" | "red";
+  status: "proposed" | "approved" | "held" | "superseded";
+  message: string;
+  areas: string[];
+  hold_reason: string | null;
+  decided_by: string | null;
+  decided_by_label: string | null;
+  decided_by_org: string | null;
+  proposed_at: string;
+  decided_at: string | null;
+  events: {
+    area: string | null;
+    status: string;
+    confidence: number;
+    max_mmi: number | null;
+    magnitude: number | null;
+    version: number;
+    breakdown: { S?: number; K?: number; P?: number; stationsTriggered?: number; stationsWorking?: number; seismoscopesAgree?: number; seismoscopesWithReading?: number; reportsCounted?: number; quarters?: number };
+  } | null;
+};
+
+/** FR-ALR-01..03, FR-ALR-05: proposals wait for an approver; every decision is named and logged. */
+const DONE: Record<string, string> = {
+  approve: "Approved and sent. The public status now shows this level.",
+  hold: "Held. The reason is recorded in the audit log.",
+  end: "Alert ended. The public status is back to Normal.",
+};
+
+export default async function AlertsPage({ searchParams }: { searchParams: Promise<{ done?: string }> }) {
+  const { done } = await searchParams;
+  const member = await requireMember(undefined, "/portal/alerts");
+  const decide = can(member, "decide_alerts");
+  if (!decide && !can(member, "view_map")) redirect("/portal?denied=decide_alerts");
+
+  const { data } = await (await supabaseSession())
+    .from("alerts")
+    .select("id,event_id,level,status,message,areas,hold_reason,decided_by,decided_by_label,decided_by_org,proposed_at,decided_at,events(area,status,confidence,max_mmi,magnitude,version,breakdown)")
+    .order("proposed_at", { ascending: false })
+    .limit(60);
+  const alerts = (data ?? []) as unknown as Row[];
+
+  // who decided: names come from profiles across organisations, so read them on the server
+  const ids = [...new Set(alerts.flatMap((a) => (a.decided_by ? [a.decided_by] : [])))];
+  const [people, orgs] = await Promise.all([
+    ids.length ? supabaseAdmin().from("profiles").select("id,full_name").in("id", ids) : Promise.resolve({ data: [] as { id: string; full_name: string }[] }),
+    supabaseAdmin().from("organisations").select("id,short_name"),
+  ]);
+  const name = new Map((people.data ?? []).map((p) => [p.id, p.full_name]));
+  const org = new Map((orgs.data ?? []).map((o) => [o.id, o.short_name]));
+  const by = (a: Row) => [(a.decided_by ? name.get(a.decided_by) : null) ?? a.decided_by_label, a.decided_by_org ? org.get(a.decided_by_org) : null].filter(Boolean).join(", ");
+
+  const ago = agoFrom;
+  const proposed = alerts.filter((a) => a.status === "proposed");
+  const inForce = alerts.filter((a) => a.status === "approved");
+  const history = alerts.filter((a) => a.status === "held" || a.status === "superseded").slice(0, 20);
+
+  return (
+    <>
+      <Navbar />
+      <main id="top">
+        <PortalHeader
+          member={member}
+          current="alerts"
+          title="Alerts"
+          intro={decide ? "The fusion engine proposes a level. Nothing reaches the public until you approve it." : "Proposed and approved alert levels. Only approvers can decide."}
+        />
+        <section className="bg-paper px-5 pb-24 pt-8 md:pt-10">
+          <div className="mx-auto grid max-w-[1080px] gap-8">
+            {done && DONE[done] && (
+              <p role="status" className="rounded-2xl border border-forest/25 bg-forest/8 px-5 py-4 font-semibold text-forest">
+                {DONE[done]}
+              </p>
+            )}
+            <div>
+              <h2 className="font-display text-[1.7rem] text-charcoal">In force</h2>
+              {inForce.length === 0 ? (
+                <p className="mt-2 text-slate">No alert in force. The public sees Normal.</p>
+              ) : (
+                <div className="mt-3 grid gap-4">
+                  {inForce.map((a) => (
+                    <AlertCard key={a.id} a={a} ago={ago} by={by(a)}>
+                      {decide && <AlertDecision alertId={a.id} mode="approved" />}
+                    </AlertCard>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div>
+              <h2 className="font-display text-[1.7rem] text-charcoal">Waiting for a decision</h2>
+              {proposed.length === 0 ? (
+                <p className="mt-2 text-slate">Nothing waiting. Proposals appear here when an event is confirmed and felt.</p>
+              ) : (
+                <div className="mt-3 grid gap-4">
+                  {proposed.map((a) => (
+                    <AlertCard key={a.id} a={a} ago={ago} by="">
+                      {decide ? <AlertDecision alertId={a.id} mode="proposed" /> : <p className="mt-3 text-[0.88rem] text-slate">Waiting for an approver.</p>}
+                    </AlertCard>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {history.length > 0 && (
+              <div>
+                <h2 className="font-display text-[1.7rem] text-charcoal">Earlier decisions</h2>
+                <ul className="mt-3 divide-y divide-mist/60 rounded-[1.5rem] border border-mist/70 bg-white">
+                  {history.map((a) => (
+                    <li key={a.id} className="flex flex-col gap-1 px-5 py-4 sm:flex-row sm:items-center sm:gap-4">
+                      <AlertBadge level={a.level} />
+                      <span className="min-w-0 flex-1 text-[0.9rem] text-charcoal">
+                        <span className="font-semibold">{a.status === "held" ? "Held" : "Ended or replaced"}</span>
+                        {a.events?.area ? ` · ${a.events.area}` : ""}
+                        {a.hold_reason ? <span className="block text-slate">Reason: {a.hold_reason}</span> : null}
+                      </span>
+                      <span className="text-[0.82rem] text-slate">
+                        {by(a) || "automatic"} · {ago(a.decided_at ?? a.proposed_at)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
+        </section>
+      </main>
+    </>
+  );
+}
+
+function AlertCard({ a, ago, by, children }: { a: Row; ago: (iso: string | null) => string; by: string; children?: React.ReactNode }) {
+  const e = a.events;
+  const b = e?.breakdown ?? {};
+  return (
+    <article className="rounded-[1.5rem] border border-mist/70 bg-white p-5 md:p-6">
+      <div className="flex flex-wrap items-center gap-3">
+        <AlertBadge level={a.level} />
+        <span className="text-[0.85rem] text-slate">
+          {a.status === "approved" ? `Approved by ${by} · ${ago(a.decided_at)}` : `Proposed ${ago(a.proposed_at)} by the fusion engine`}
+        </span>
+      </div>
+      <p className="mt-3 text-[1.05rem] font-semibold text-charcoal">{a.message}</p>
+      <p className="mt-1 text-[0.9rem] text-slate">Areas: {a.areas.length ? a.areas.join(", ") : "Fako"}</p>
+      {e && (
+        <div className="mt-4 rounded-2xl bg-paper p-4 text-[0.88rem] text-charcoal">
+          <p className="font-semibold">
+            {e.status} · {e.area} · v{e.version}
+          </p>
+          <p className="mt-1 text-slate">
+            Confidence {e.confidence.toFixed(2)} · {e.magnitude != null ? `M ${e.magnitude.toFixed(1)} (indicative) · ` : ""}
+            {e.max_mmi != null ? `felt up to MMI ${e.max_mmi.toFixed(1)}` : "not felt"}
+          </p>
+          <p className="text-slate">
+            Stations {b.stationsTriggered ?? 0} of {b.stationsWorking ?? 0} · seismoscopes agreeing {b.seismoscopesAgree ?? 0} of {b.seismoscopesWithReading ?? 0} · {b.reportsCounted ?? 0} reports from {b.quarters ?? 0}{" "}
+            {b.quarters === 1 ? "quarter" : "quarters"}
+          </p>
+        </div>
+      )}
+      {a.event_id && (
+        <Link href={`/portal/events/${a.event_id}`} className="mt-3 inline-flex text-sm font-semibold text-indigo underline underline-offset-2">
+          Review event evidence and history
+        </Link>
+      )}
+      {children}
+    </article>
+  );
+}

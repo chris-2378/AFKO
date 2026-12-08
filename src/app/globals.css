@@ -1,0 +1,273 @@
+@import "tailwindcss";
+
+/* ------------------------------------------------------------------ */
+/* Palette: sampled from design samples/sample3.PNG (ATCHIMA)          */
+/* Dark surfaces: charcoal + teal-navy + indigo.                       */
+/* Mint is the one light accent; orange only in tiny details.          */
+/* ------------------------------------------------------------------ */
+@theme {
+  --color-charcoal: #1e1e1e;
+  --color-charcoal-2: #262722;
+  --color-navy: #1a3449;
+  --color-indigo: #222a5e;
+  --color-indigo-2: #21295d;
+  --color-mint: #a0ff9f;
+  --color-forest: #106111;
+  --color-orange: #fe7e10;
+  --color-slate: #54587b;
+  --color-mist: #bac1cc;
+  --color-paper: #f4f5f7;
+  --color-error: #c0392b;
+  /* alert "Watch" level only (always shown with icon + word) */
+  --color-watch: #f2c94c;
+  --color-watch-strong: #c9971a;
+
+  --font-display: var(--font-gloock), Georgia, serif;
+  --font-sans: var(--font-urbanist), system-ui, sans-serif;
+}
+
+:root {
+  /* Hero layout tokens (see hero.tsx / hero-lines.config.ts) */
+  --text-w: 560px;
+  --zone-h: clamp(170px, 26svh, 250px);
+  --gutter-above: 110px;
+  --gutter-below: 40px;
+  /* side gutters stop at a 1080px stage, so the scene stays centred */
+  --gutter-w: calc(min(50vw, 540px) - var(--text-w) / 2 - 12px);
+}
+
+html {
+  scroll-behavior: smooth;
+  scroll-padding-top: 96px;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* reveal animations start slightly off to the side: never let that scroll the page */
+main { overflow-x: clip; }
+
+body {
+  background: var(--color-paper);
+  color: var(--color-slate);
+  font-family: var(--font-sans);
+  font-size: 1rem;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+@media (min-width: 768px) {
+  body { font-size: 1.0625rem; }
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-mint);
+  outline-offset: 3px;
+  border-radius: 8px;
+}
+
+/* ------------------------------------------------------------------ */
+/* Components                                                          */
+/* ------------------------------------------------------------------ */
+@layer components {
+  /* Frosted surface on dark backgrounds: blur + one hairline, no glow */
+  .frost {
+    background: rgb(30 30 30 / 0.55);
+    border: 1px solid rgb(186 193 204 / 0.16);
+    backdrop-filter: blur(14px) saturate(140%);
+    -webkit-backdrop-filter: blur(14px) saturate(140%);
+  }
+
+  .btn {
+    @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-full px-7 text-[0.95rem] font-semibold tracking-[0.01em] transition-[background-color,color,border-color,transform] duration-200 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60;
+  }
+  .btn .btn-arrow { @apply transition-transform duration-200; }
+  .btn:hover .btn-arrow { transform: translateX(3px); }
+
+  /* primary on dark: mint fill, charcoal text */
+  .btn-primary { @apply bg-mint text-charcoal hover:bg-[#b8ffb7]; }
+  /* secondary on dark: hairline outline */
+  .btn-outline { @apply border border-mist/45 text-white hover:border-white hover:bg-white/8; }
+  /* primary on light / mint: charcoal fill */
+  .btn-dark { @apply bg-charcoal text-white hover:bg-indigo; }
+
+  .nav-link {
+    @apply rounded-full px-3.5 py-2 text-[0.94rem] font-semibold text-white transition-colors hover:bg-white/12;
+  }
+  .mobile-link {
+    @apply flex min-h-12 items-center rounded-2xl px-4 text-lg font-semibold text-white hover:bg-white/10;
+  }
+  /* Form fields: soft fill at rest, white with a hairline + ring on focus */
+  .field-wrap { @apply relative; }
+  .field-icon {
+    @apply pointer-events-none absolute left-4 top-1/2 size-[18px] -translate-y-1/2 text-slate/70 transition-colors;
+  }
+  .field-wrap:focus-within .field-icon { @apply text-indigo; }
+  .field-input {
+    @apply block min-h-[52px] w-full rounded-2xl border border-transparent bg-paper py-3 pl-11 pr-4 text-[1rem] text-charcoal transition-[border-color,background-color,box-shadow] duration-200 placeholder:text-slate/55 hover:border-mist focus:border-indigo/60 focus:bg-white focus:outline-none focus:ring-4 focus:ring-indigo/10 aria-[invalid=true]:border-error/70 aria-[invalid=true]:bg-error/5;
+  }
+  .chip {
+    @apply inline-flex min-h-10 cursor-pointer select-none items-center rounded-full border border-mist bg-white px-3.5 text-[0.88rem] font-semibold text-slate transition-colors hover:border-slate hover:text-charcoal has-[:focus-visible]:ring-4 has-[:focus-visible]:ring-indigo/15;
+  }
+  .chip-active { @apply border-charcoal bg-charcoal text-white hover:border-charcoal hover:text-white; }
+  /* checkbox chips (role pickers): filled when ticked */
+  .chip-check { @apply has-[:checked]:border-charcoal has-[:checked]:bg-charcoal has-[:checked]:text-white; }
+  /* Segmented control (time ranges, layer switches) */
+  .segmented {
+    @apply inline-flex w-full rounded-full border border-mist/70 bg-white p-1 md:w-auto;
+  }
+  .segmented-item {
+    @apply min-h-10 flex-1 whitespace-nowrap rounded-full px-3.5 text-[0.88rem] font-semibold text-slate transition-colors hover:text-charcoal aria-checked:bg-charcoal aria-checked:text-white md:flex-none md:px-4;
+  }
+  .loc-btn {
+    @apply flex min-h-12 items-center justify-center gap-2 rounded-2xl border border-mist bg-white px-3 text-[0.92rem] font-semibold text-charcoal transition-colors hover:border-slate focus-within:ring-4 focus-within:ring-indigo/15 disabled:opacity-60;
+  }
+  .footer-link {
+    @apply relative text-[0.98rem] text-white/90 transition-colors hover:text-mint;
+  }
+  .section-title {
+    @apply font-display text-[clamp(2rem,3.8vw,2.75rem)] leading-[1.1] tracking-[-0.005em] text-charcoal;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Hero                                                                */
+/* ------------------------------------------------------------------ */
+.hero {
+  background: var(--color-charcoal);
+}
+/* Palette gradient over the photo: teal-navy top-left, charcoal centre,
+   indigo right, as in the reference hero. */
+.hero-overlay {
+  background:
+    linear-gradient(to bottom, transparent 55%, rgb(30 30 30 / 0.85) 88%, var(--color-charcoal) 100%),
+    linear-gradient(115deg, rgb(26 52 73 / 0.78) 0%, rgb(38 39 34 / 0.62) 48%, rgb(34 42 94 / 0.8) 100%);
+}
+
+/* Data lines: quiet mist strokes, a soft mint pulse */
+.line-base { stroke: var(--color-mist); stroke-opacity: 0.32; stroke-width: 1.25; }
+.line-base.line-branch { stroke-opacity: 0.26; stroke-width: 1; }
+.line-base.line-final { stroke-opacity: 0.45; stroke-width: 1.5; }
+.line-pulse { stroke: #c9f5c8; stroke-opacity: 0.85; stroke-width: 2; }
+.line-pulse.line-branch { stroke-width: 1.6; }
+.lines-pulse { filter: drop-shadow(0 0 3px rgb(160 255 159 / 0.35)); }
+.origin-dot { fill: #d9f7d8; }
+.origin-ping {
+  fill: none;
+  stroke: rgb(160 255 159 / 0.6);
+  stroke-width: 1;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: ping 2.8s ease-out infinite;
+}
+
+.sway {
+  animation-name: sway;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+  will-change: transform;
+}
+.live-dot { animation: blink 1.8s ease-in-out infinite; }
+.phone-float { animation: float 4.5s ease-in-out infinite; }
+
+[data-paused] .sway,
+[data-paused] .origin-ping,
+[data-paused] .live-dot,
+[data-paused] .phone-float { animation-play-state: paused; }
+
+@keyframes sway {
+  0%, 100% { transform: rotate(-3deg) translateY(0); }
+  25% { transform: rotate(1deg) translateY(-3px); }
+  50% { transform: rotate(3deg) translateY(-1px); }
+  75% { transform: rotate(-1deg) translateY(-4px); }
+}
+@keyframes float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
+}
+@keyframes ping {
+  0% { transform: scale(0.4); opacity: 0.8; }
+  100% { transform: scale(2.2); opacity: 0; }
+}
+@keyframes shimmer {
+  from { background-position: 200% 0; }
+  to { background-position: -200% 0; }
+}
+@keyframes blink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+
+/* About band: charcoal top continues the hero, paper below */
+.about-band {
+  background: linear-gradient(to bottom, var(--color-charcoal) 0 180px, var(--color-paper) 180px);
+}
+
+/* Partners: full-colour logos, quiet lift on hover */
+.partner-logo {
+  transition: border-color 0.25s, transform 0.25s, box-shadow 0.25s;
+}
+.partner-logo:hover {
+  border-color: var(--color-slate);
+  transform: translateY(-2px);
+  box-shadow: 0 14px 30px -22px rgb(30 30 30 / 0.45);
+}
+
+/* ------------------------------------------------------------------ */
+/* App pages (reported cases, report, analyst map)                     */
+/* ------------------------------------------------------------------ */
+.page-header {
+  background:
+    linear-gradient(115deg, rgb(26 52 73 / 0.95) 0%, rgb(30 30 30 / 0.96) 50%, rgb(34 42 94 / 0.95) 100%),
+    var(--color-charcoal);
+}
+
+/* Offline banner sits above the navbar: move page content down by its height */
+[data-offline] .hero { padding-top: 64px; }
+[data-offline] .page-header { padding-top: calc(7rem + 64px); }
+@media (min-width: 768px) {
+  [data-offline] .page-header { padding-top: calc(9rem + 48px); }
+}
+
+/* MapLibre controls in the AFKO style */
+.maplibregl-ctrl-group {
+  border-radius: 14px !important;
+  box-shadow: 0 6px 18px -10px rgb(30 30 30 / 0.5) !important;
+  overflow: hidden;
+}
+.maplibregl-ctrl-group button { width: 40px !important; height: 40px !important; }
+.maplibregl-ctrl-scale {
+  border-color: var(--color-slate) !important;
+  color: var(--color-charcoal) !important;
+  font-family: var(--font-sans);
+  background: rgb(255 255 255 / 0.85) !important;
+}
+.maplibregl-ctrl-attrib { font-family: var(--font-sans); font-size: 11px; }
+.maplibregl-ctrl-attrib.maplibregl-compact { border-radius: 12px; }
+.afko-popup .maplibregl-popup-content {
+  border-radius: 18px;
+  padding: 14px 16px;
+  font-family: var(--font-sans);
+  box-shadow: 0 16px 36px -18px rgb(30 30 30 / 0.55);
+}
+.maplibregl-marker { cursor: pointer; }
+
+/* ------------------------------------------------------------------ */
+/* Scroll reveal                                                       */
+/* ------------------------------------------------------------------ */
+.reveal-ready [data-reveal] {
+  opacity: 0;
+  transition: opacity 0.7s ease, transform 0.7s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.reveal-ready [data-reveal="left"] { transform: translateX(-24px); }
+.reveal-ready [data-reveal="right"] { transform: translateX(24px); }
+.reveal-ready [data-reveal="up"] { transform: translateY(20px); }
+.reveal-ready [data-reveal].is-revealed { opacity: 1; transform: none; }
+
+/* ------------------------------------------------------------------ */
+/* Reduced motion                                                      */
+/* ------------------------------------------------------------------ */
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .sway, .phone-float, .origin-ping, .live-dot { animation: none !important; }
+  .line-pulse { display: none; }
+  *, *::before, *::after { transition-duration: 0.01ms !important; }
+}
