@@ -5,6 +5,7 @@
  * Every report is saved on the phone first; it stays until the server
  * confirms it, and resending is safe because the server de-duplicates by ID.
  */
+import type { PendingMedia } from "./media";
 import type { ReportPayload } from "./report-schema";
 
 export type OutboxState = "saved" | "waiting" | "sending" | "sent" | "failed" | "duplicate";
@@ -18,7 +19,8 @@ export const STATE_LABEL: Record<OutboxState, string> = {
   duplicate: "Already received",
 };
 
-export type OutboxItem = { payload: ReportPayload; state: OutboxState; attempts: number; updatedAt: string; error?: string };
+/** `media`: photos and voice notes, sent after the text (FR-OFF-04). */
+export type OutboxItem = { payload: ReportPayload; state: OutboxState; attempts: number; updatedAt: string; error?: string; media?: PendingMedia[] };
 
 const DB = "afko";
 const STORE = "outbox";
@@ -87,7 +89,10 @@ export async function syncOutbox() {
   try {
     const items = await listOutbox();
     for (const item of items) {
-      if (item.state === "sent" || item.state === "duplicate") continue;
+      if (item.state === "sent" || item.state === "duplicate") {
+        if (navigator.onLine && item.media?.some((m) => m.state === "waiting")) await sendMedia(item);
+        continue;
+      }
       if (!navigator.onLine) {
         if (item.state !== "waiting") await putItem({ ...item, state: "waiting", updatedAt: new Date().toISOString() });
         continue;
@@ -101,7 +106,10 @@ export async function syncOutbox() {
         });
         const body = (await res.json().catch(() => ({}))) as { status?: string; error?: string };
         if (res.ok) {
-          await putItem({ ...item, state: body.status === "already_received" ? "duplicate" : "sent", attempts: item.attempts + 1, updatedAt: new Date().toISOString(), error: undefined });
+          const sent: OutboxItem = { ...item, state: body.status === "already_received" ? "duplicate" : "sent", attempts: item.attempts + 1, updatedAt: new Date().toISOString(), error: undefined };
+          await putItem(sent);
+          // text and location first, then photos and voice notes (FR-OFF-04)
+          if (sent.media?.length) await sendMedia(sent);
         } else {
           await putItem({ ...item, state: "failed", attempts: item.attempts + 1, updatedAt: new Date().toISOString(), error: body.error ?? `Server error ${res.status}` });
         }
@@ -113,4 +121,29 @@ export async function syncOutbox() {
   } finally {
     syncing = false;
   }
+}
+
+/** Uploads each unsent attachment of a report that the server already has. Safe to repeat: the server ignores a media ID it has seen. */
+async function sendMedia(item: OutboxItem) {
+  const media = [...(item.media ?? [])];
+  for (let i = 0; i < media.length; i++) {
+    const m = media[i];
+    if (m.state !== "waiting") continue;
+    const form = new FormData();
+    form.set("reportId", item.payload.id);
+    form.set("deviceId", item.payload.deviceId);
+    form.set("mediaId", m.id);
+    form.set("kind", m.kind);
+    if (m.durationS != null) form.set("durationS", String(m.durationS));
+    form.set("file", m.blob, `${m.id}.${m.kind === "photo" ? "jpg" : "webm"}`);
+    try {
+      const res = await fetch("/api/reports/media", { method: "POST", body: form });
+      const body = (await res.json().catch(() => ({}))) as { error?: string };
+      media[i] = res.ok ? { ...m, state: "sent", error: undefined } : { ...m, state: res.status >= 500 ? "waiting" : "failed", error: body.error };
+    } catch {
+      media[i] = { ...m, state: "waiting" };
+      break; // offline again: try the rest later
+    }
+  }
+  await putItem({ ...item, media, updatedAt: new Date().toISOString() });
 }

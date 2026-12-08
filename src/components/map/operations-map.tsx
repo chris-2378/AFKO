@@ -167,7 +167,7 @@ export default function OperationsMap({ data, event, visible, showTruth, mapRef 
 
       {visible.drone && event?.droneTask && (
         <Marker longitude={event.droneTask.center.lon + 0.03} latitude={event.droneTask.center.lat + 0.012} anchor="left">
-          <span className="pointer-events-none rounded-full bg-forest px-2.5 py-1 text-[0.7rem] font-bold text-white">Proposed drone survey</span>
+          <span className="pointer-events-none rounded-full bg-forest px-2.5 py-1 text-[0.7rem] font-bold text-white">Drone task area (suggestion)</span>
         </Marker>
       )}
 

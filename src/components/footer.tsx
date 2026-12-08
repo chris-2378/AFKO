@@ -18,6 +18,7 @@ const COLUMNS: { title: string; links: { label: string; href: string }[] }[] = [
       { label: "About AFKO", href: "/#about" },
       { label: "Partners", href: "/#partners" },
       { label: "Contact", href: "/#contact" },
+      { label: "Light version (2G)", href: "/lite" },
       { label: "Privacy policy", href: "/privacy" },
       { label: "Terms of service", href: "/terms" },
     ],
@@ -33,7 +34,7 @@ export function Footer() {
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[radial-gradient(60%_80%_at_0%_0%,rgb(26_52_73/0.9),transparent_70%)]" />
 
       <div className="relative mx-auto max-w-[1080px] pt-16 md:pt-20">
-        <div className="grid gap-12 lg:grid-cols-[1fr_1.75fr] lg:gap-14">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-12 lg:grid-cols-[minmax(0,1fr)_1.75fr] lg:gap-14">
           {/* Brand */}
           <div>
             <Link href="/" className="inline-flex rounded-full" aria-label="AFKO home">

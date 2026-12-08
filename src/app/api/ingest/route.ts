@@ -3,14 +3,14 @@
  * scenario simulator send data here with the ingest key:
  *
  *   POST /api/ingest   Authorization: Bearer <INGEST_API_KEY>
- *   { "source": "sensors" | "station" | "seismoscope" | "report" | "fire" | "truth", "items": [...] }
+ *   { "source": "sensors" | "station" | "seismoscope" | "report" | "phone_shake" | "fire" | "truth", "items": [...] }
  *   or Content-Type: text/csv with ?source=seismoscope
  *
  * Every item becomes one evidence record; repeats of an id are ignored
  * (NFR-RES-02). Fusion then re-scores the affected time window.
  */
 import { timingSafeEqual } from "node:crypto";
-import { fireAlert, parseCsv, reportItem, seismoscopeReading, stationPick, type EvidenceInsert, type SensorRef } from "@/lib/ingest/adapters";
+import { fireAlert, parseCsv, phoneShake, reportItem, seismoscopeReading, stationPick, type EvidenceInsert, type SensorRef } from "@/lib/ingest/adapters";
 import { runFusion } from "@/lib/fusion/run";
 import { reporterHash, supabaseAdmin } from "@/lib/supabase/server";
 
@@ -65,10 +65,18 @@ export async function POST(request: Request) {
           ? seismoscopeReading(item, sensors)
           : source === "report"
             ? reportItem(item, reporterHash)
-            : source === "fire"
+            : source === "phone_shake"
+              ? phoneShake(item, reporterHash)
+              : source === "fire"
               ? fireAlert(item)
               : ({ ok: false, error: `unknown source "${source}"` } as const);
     if (!r.ok) return rejected.push({ index, error: r.error });
+    // simulator history only: when the evidence "arrived", so a backfilled week replays
+    // like a real one (late-evidence windows, FR-FUS-10). Real feeds always get the server time.
+    if (item.simulated === true && typeof item.received_at === "string") {
+      const at = Date.parse(item.received_at);
+      if (Number.isFinite(at) && at <= Date.now() && at >= Date.parse(r.row.t_earliest)) r.row.received_at = new Date(at).toISOString();
+    }
     rows.push(r.row);
     if (r.sensorCode) touched.set(r.sensorCode, Math.max(touched.get(r.sensorCode) ?? 0, Date.parse(r.row.t_latest)));
   });

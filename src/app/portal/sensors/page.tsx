@@ -42,7 +42,7 @@ export default async function SensorsPage() {
       <main id="top">
         <PortalHeader member={member} current="sensors" title="Sensors" intro="Register instruments, assign seismoscope custodians and enter readings." />
         <section className="bg-paper px-5 pb-24 pt-8 md:pt-10">
-          <div className="mx-auto grid max-w-[1080px] gap-6 lg:grid-cols-[1fr_400px]">
+          <div className="mx-auto grid max-w-[1080px] grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_400px]">
             <div className="grid content-start gap-6">
               <section className="rounded-[1.5rem] border border-mist/70 bg-white p-5 md:p-6" aria-labelledby="sensor-list-title">
                 <h2 id="sensor-list-title" className="font-display text-[1.5rem] text-charcoal">

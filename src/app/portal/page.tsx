@@ -92,7 +92,7 @@ export default async function PortalHome({ searchParams }: { searchParams: Promi
       <main id="top">
         <PortalHeader member={member} current="overview" title="Overview" intro="What you can do in the AFKO portal, based on your roles." />
         <section className="bg-paper px-5 pb-24 pt-8 md:pt-10">
-          <div className="mx-auto grid max-w-[1080px] gap-5 lg:grid-cols-[1fr_340px]">
+          <div className="mx-auto grid max-w-[1080px] grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
             <div className="grid content-start gap-4">
               {denied && DENIED[denied] && (
                 <p role="alert" className="rounded-2xl border border-watch-strong/40 bg-watch/15 px-5 py-4 text-[0.95rem] text-charcoal">

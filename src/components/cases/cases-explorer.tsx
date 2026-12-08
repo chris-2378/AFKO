@@ -110,7 +110,7 @@ export function CasesExplorer({ data }: { data: PublicMapData }) {
         </div>
       </div>
 
-      <div className="mt-4 grid gap-4 lg:grid-cols-[1fr_340px]">
+      <div className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
         {/* Map */}
         <div id="cases-map" className="relative h-[62svh] min-h-[420px] overflow-hidden rounded-[1.5rem] border border-mist/70 bg-paper lg:h-[640px]">
           <PublicCasesMap

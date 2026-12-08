@@ -14,7 +14,8 @@
     "db:migrate": "node scripts/db-migrate.mjs",
     "sim": "node scripts/simulate.mjs",
     "seed:accounts": "node scripts/seed-accounts.mjs",
-    "seed:sms": "node scripts/seed-sms.mjs"
+    "seed:sms": "node scripts/seed-sms.mjs",
+    "seed:content": "node scripts/seed-content.mjs"
   },
   "dependencies": {
     "@protomaps/basemaps": "^5.7.2",

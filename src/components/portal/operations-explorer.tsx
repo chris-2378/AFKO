@@ -65,7 +65,7 @@ export function OperationsExplorer({ data }: { data: OperationsMapData }) {
         ))}
       </div>
 
-      <div className="mt-4 grid gap-4 lg:grid-cols-[1fr_360px]">
+      <div className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_360px]">
         <div className="relative h-[64svh] min-h-[440px] overflow-hidden rounded-[1.5rem] border border-mist/70 bg-paper lg:h-[720px]">
           <OperationsMap data={data} event={ev} visible={visible} showTruth={showTruth} mapRef={mapRef} />
           <Legend />
@@ -190,10 +190,17 @@ export function OperationsExplorer({ data }: { data: OperationsMapData }) {
           {/* Drone task (FR-ALR-06, FR-ORG-13) */}
           {ev?.droneTask && (
             <Card>
-              <p className="text-[0.75rem] font-bold uppercase tracking-[0.08em] text-forest">Proposed drone survey</p>
+              <p className="text-[0.75rem] font-bold uppercase tracking-[0.08em] text-forest">Drone task card (suggestion only)</p>
               <p className="mt-1 font-bold text-charcoal">{ev.droneTask.title}</p>
               <p className="mt-1 text-[0.88rem] text-slate">{ev.droneTask.reason}.</p>
-              <p className="text-[0.88rem] text-slate">{ev.droneTask.partner}. Readings are indicative and need expert review.</p>
+              <p className="text-[0.88rem] text-slate">{ev.droneTask.partner}. AFKO does not fly drones and gives no flight plan: the area below is where a survey could help.</p>
+              <p className="mt-2 text-[0.8rem] font-semibold text-charcoal">Before any flight (Order 157/PM):</p>
+              <ul className="mt-1 list-disc pl-5 text-[0.8rem] text-slate">
+                <li>certified drone operator</li>
+                <li>licensed remote pilot</li>
+                <li>valid insurance</li>
+                <li>48 hours&apos; notice to the local authority</li>
+              </ul>
               <button
                 type="button"
                 onClick={() => mapRef.current?.flyTo({ center: [ev.droneTask!.center.lon, ev.droneTask!.center.lat], zoom: 12.5, duration: 900 })}

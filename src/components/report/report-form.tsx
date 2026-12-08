@@ -2,7 +2,9 @@
 
 import dynamic from "next/dynamic";
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useLowPower } from "@/hooks/use-low-power";
 import { getCurrentLocation } from "@/lib/location/geolocation";
+import type { PendingMedia } from "@/lib/media";
 import { nearestQuarter, QUARTER_BY_ID, QUARTERS } from "@/lib/map/quarters";
 import { getDeviceId, putItem, syncOutbox } from "@/lib/outbox";
 import type { LocationMethod, ReportPayload } from "@/lib/report-schema";
@@ -15,6 +17,7 @@ import {
   WHEN_OPTIONS,
   type ReportType,
 } from "@/lib/reports";
+import { MediaPicker } from "./media-picker";
 import { Outbox } from "./outbox-list";
 
 const LocationPickerMap = dynamic(() => import("@/components/map/location-picker-map"), {
@@ -41,6 +44,8 @@ export function ReportForm() {
   const [sounds, setSounds] = useState<string[]>([]);
   const [signs, setSigns] = useState<string[]>([]);
   const [note, setNote] = useState("");
+  const [media, setMedia] = useState<PendingMedia[]>([]);
+  const lowPower = useLowPower();
   const [moreOpen, setMoreOpen] = useState(false);
   const [askPermission, setAskPermission] = useState(false);
   const [locating, setLocating] = useState(false);
@@ -55,17 +60,18 @@ export function ReportForm() {
     () => false,
   );
 
-  // send anything left from earlier visits, and again when the connection returns
+  // send anything left from earlier visits, and again when the connection returns;
+  // on a low battery, check every 2 minutes instead of every 30 seconds (FR-OFF-08)
   useEffect(() => {
     syncOutbox();
     const retry = () => syncOutbox();
     window.addEventListener("online", retry);
-    const t = window.setInterval(retry, 30_000);
+    const t = window.setInterval(retry, lowPower ? 120_000 : 30_000);
     return () => {
       window.removeEventListener("online", retry);
       window.clearInterval(t);
     };
-  }, []);
+  }, [lowPower]);
 
   const useGps = async () => {
     setAskPermission(false);
@@ -101,7 +107,7 @@ export function ReportForm() {
       note: note.trim(),
       location: loc,
     };
-    await putItem({ payload, state: "saved", attempts: 0, updatedAt: payload.createdAt });
+    await putItem({ payload, state: "saved", attempts: 0, updatedAt: payload.createdAt, media: media.length ? media : undefined });
     setSubmitted(payload.id);
     // reset for the next report
     setType(null);
@@ -111,6 +117,7 @@ export function ReportForm() {
     setSounds([]);
     setSigns([]);
     setNote("");
+    setMedia([]);
     setMoreOpen(false);
     window.scrollTo({ top: 0, behavior: "smooth" });
     syncOutbox();
@@ -312,6 +319,7 @@ export function ReportForm() {
                   className="field-input resize-none !px-4"
                 />
               </div>
+              <MediaPicker value={media} onChange={setMedia} />
             </div>
           )}
         </div>
@@ -325,6 +333,7 @@ export function ReportForm() {
           </button>
         </div>
         <p className="mt-2 text-center text-[0.82rem] text-slate">No account needed. Your name is never asked for or shown.</p>
+        {lowPower && <p className="mt-1 text-center text-[0.82rem] font-semibold text-slate">Battery saver: reports are checked every 2 minutes.</p>}
       </form>
 
       <Outbox highlightId={submitted} />

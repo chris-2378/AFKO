@@ -36,7 +36,7 @@ export default async function FindingsPage({ searchParams }: { searchParams: Pro
           }
         />
         <section className="bg-paper px-5 pb-24 pt-8 md:pt-10">
-          <div className="mx-auto grid max-w-[1080px] gap-5">
+          <div className="mx-auto grid max-w-[1080px] grid-cols-[minmax(0,1fr)] gap-5">
             {done && ["Confirmed", "Under review", "Not confirmed", "False alarm"].includes(done) && (
               <p role="status" className="rounded-2xl border border-forest/25 bg-forest/8 px-5 py-4 font-semibold text-forest">
                 Published. The public findings now show {member.org?.shortName}: {done}.

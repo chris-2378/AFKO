@@ -17,7 +17,7 @@ export default async function RelayPage() {
       <main id="top">
         <PortalHeader member={member} current="relay" title="Relay file import" intro="Bring offline public reports into the shared evidence stream." />
         <section className="bg-paper px-5 pb-24 pt-8 md:pt-10">
-          <div className="mx-auto grid max-w-[860px] gap-5">
+          <div className="mx-auto grid max-w-[860px] grid-cols-[minmax(0,1fr)] gap-5">
             <section className="rounded-[1.5rem] border border-mist/70 bg-white p-5 md:p-7" aria-labelledby="relay-how-title">
               <h2 id="relay-how-title" className="font-display text-[1.5rem] text-charcoal">From an offline phone to the analyst map</h2>
               <ol className="mt-3 grid gap-2 pl-5 text-[0.95rem] leading-relaxed text-slate">

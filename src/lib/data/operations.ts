@@ -4,6 +4,7 @@
  * sign-in exists; until then the analyst page is in simulation mode.
  */
 import "server-only";
+import { elevationAt } from "@/lib/map/elevation";
 import { connection } from "next/server";
 import { distanceKm, ellipseRing } from "@/lib/map/geo";
 import { supabaseAdmin } from "@/lib/supabase/server";
@@ -86,6 +87,11 @@ export type OperationsEventDetails = {
     quality: string;
     qualityReason: string | null;
     residualS: number | null;
+    channel: string | null;
+    elevationM: number | null;
+    quarterId: string | null;
+    detail: string | null;
+    media: { kind: "photo" | "voice"; url: string; durationS: number | null }[];
   }[];
   versions: { version: number; reason: string | null; createdAt: string; snapshot: Record<string, unknown> }[];
 };
@@ -112,7 +118,7 @@ export async function getOperationsEventDetails(id: string): Promise<OperationsE
   const [evidenceRes, versionsRes, truthRes] = await Promise.all([
     db
       .from("evidence")
-      .select("id,source,source_ref,t_earliest,t_latest,received_at,measurement,intensity_mmi,quality,quality_reason")
+      .select("id,source,source_ref,t_earliest,t_latest,received_at,measurement,intensity_mmi,quality,quality_reason,channel,elevation_m,quarter_id,lat,lon")
       .eq("event_id", id)
       .order("t_earliest", { ascending: true }),
     db.from("event_versions").select("version,reason,created_at,snapshot").eq("event_id", id).order("version", { ascending: false }),
@@ -127,6 +133,33 @@ export async function getOperationsEventDetails(id: string): Promise<OperationsE
     residuals?: { code: string; residualS: number }[];
   };
   const residuals = new Map((breakdown.residuals ?? []).map((r) => [r.code, r.residualS]));
+  // photos and voice notes: private files, shown through 15-minute signed links
+  const reportIds = (evidenceRes.data ?? []).filter((e) => e.source === "report").map((e) => e.id as string);
+  const mediaByEvidence = new Map<string, { kind: "photo" | "voice"; url: string; durationS: number | null }[]>();
+  if (reportIds.length) {
+    const { data: media } = await db.from("report_media").select("evidence_id,kind,path,duration_s").in("evidence_id", reportIds).order("created_at");
+    if (media?.length) {
+      const { data: signed } = await db.storage.from("report-media").createSignedUrls(media.map((m) => m.path), 900);
+      media.forEach((m, i) => {
+        const url = signed?.[i]?.signedUrl;
+        if (!url) return;
+        mediaByEvidence.set(m.evidence_id, [...(mediaByEvidence.get(m.evidence_id) ?? []), { kind: m.kind, url, durationS: m.duration_s }]);
+      });
+    }
+  }
+  const describe = (source: string, m: Record<string, unknown>): string | null => {
+    if (source === "seismoscope") return `peak ${m.peak_mm ?? "?"} mm${typeof m.direction_deg === "number" ? `, direction ${m.direction_deg}°` : ""}${m.battery != null ? `, battery ${m.battery}%` : ""}`;
+    if (source === "phone_shake") return `peak ${m.peak_ms2} m/s² for ${m.duration_s} s, sensor confidence ${m.confidence}`;
+    if (source === "station") return `amplitude ${m.amplitude_um ?? "?"} µm, ${m.frequency_hz ?? "?"} Hz`;
+    if (source === "report") {
+      const parts = [String(m.type ?? "shaking")];
+      if (Array.isArray(m.sounds) && m.sounds.length) parts.push(`heard: ${m.sounds.join(", ")}`);
+      if (Array.isArray(m.signs) && m.signs.length) parts.push(`saw: ${m.signs.join(", ")}`);
+      if (typeof m.note === "string" && m.note) parts.push(`“${m.note}”`);
+      return parts.join(" · ");
+    }
+    return null;
+  };
   const evidence = (evidenceRes.data ?? []).map((item) => {
     const measurement = (item.measurement ?? {}) as Record<string, unknown>;
     const sourceRef = item.source_ref as string | null;
@@ -142,6 +175,11 @@ export async function getOperationsEventDetails(id: string): Promise<OperationsE
       quality: item.quality as string,
       qualityReason: item.quality_reason as string | null,
       residualS: sourceRef && measurement.phase === "P" ? (residuals.get(sourceRef) ?? null) : null,
+      channel: (item.channel as string | null) ?? null,
+      elevationM: (item.elevation_m as number | null) ?? (item.lat != null && item.lon != null ? elevationAt(item.lat as number, item.lon as number) : null),
+      quarterId: (item.quarter_id as string | null) ?? null,
+      detail: describe(item.source as string, measurement),
+      media: mediaByEvidence.get(item.id as string) ?? [],
     };
   });
 

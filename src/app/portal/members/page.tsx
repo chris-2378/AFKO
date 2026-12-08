@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Navbar } from "@/components/navbar";
+import { PublicChartsForm } from "@/components/portal/content-forms";
 import { AddMemberForm, MemberRoles, RemoveMember } from "@/components/portal/forms";
 import { PortalHeader } from "@/components/portal/portal-header";
 import { requireMember } from "@/lib/auth/dal";
@@ -18,11 +19,12 @@ export default async function MembersPage({ searchParams }: { searchParams: Prom
   if (!member.isSuperAdmin) q = q.eq("organisation_id", member.org!.id);
   const [{ data: profiles }, { data: orgs }, users] = await Promise.all([
     q,
-    admin.from("organisations").select("id,short_name").order("short_name"),
+    admin.from("organisations").select("id,short_name,public_charts,logo_url").order("short_name"),
     admin.auth.admin.listUsers({ perPage: 1000 }),
   ]);
   const email = new Map((users.data?.users ?? []).map((u) => [u.id, u.email ?? ""]));
   const invitationPending = new Set((users.data?.users ?? []).filter((u) => !u.email_confirmed_at).map((u) => u.id));
+  const ownOrg = (orgs ?? []).find((o) => o.id === member.org?.id) ?? null;
   const orgName = new Map((orgs ?? []).map((o) => [o.id, o.short_name]));
   const list = (profiles ?? []).map((p) => ({
     id: p.id,
@@ -50,8 +52,8 @@ export default async function MembersPage({ searchParams }: { searchParams: Prom
               Member removed. They can no longer sign in; their past actions stay in the audit log.
             </p>
           )}
-          <div className="mx-auto grid max-w-[1080px] gap-5 lg:grid-cols-[1fr_400px]">
-            <ul className="grid content-start gap-3">
+          <div className="mx-auto grid max-w-[1080px] grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[minmax(0,1fr)_400px]">
+            <ul className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-3">
               {list.map((p) => (
                 <li key={p.id} className="rounded-[1.5rem] border border-mist/70 bg-white">
                   <details className="group">
@@ -87,10 +89,19 @@ export default async function MembersPage({ searchParams }: { searchParams: Prom
                 </li>
               ))}
             </ul>
-            <aside className="content-start rounded-[1.5rem] border border-mist/70 bg-white p-6 lg:sticky lg:top-28 lg:self-start">
-              <h2 className="font-display text-[1.5rem] text-charcoal">Add a member</h2>
-              <p className="mb-4 mt-1 text-[0.9rem] text-slate">They’ll receive an email invitation, confirm their address, and choose their own password.</p>
-              <AddMemberForm orgs={member.isSuperAdmin ? (orgs ?? []).map((o) => ({ id: o.id, shortName: o.short_name })) : undefined} />
+            <aside className="grid content-start gap-5 lg:self-start">
+              <div className="rounded-[1.5rem] border border-mist/70 bg-white p-6">
+                <h2 className="font-display text-[1.5rem] text-charcoal">Add a member</h2>
+                <p className="mb-4 mt-1 text-[0.9rem] text-slate">They’ll receive an email invitation, confirm their address, and choose their own password.</p>
+                <AddMemberForm orgs={member.isSuperAdmin ? (orgs ?? []).map((o) => ({ id: o.id, shortName: o.short_name })) : undefined} />
+              </div>
+              {ownOrg && (
+                <div id="public-card" className="rounded-[1.5rem] border border-mist/70 bg-white p-6">
+                  <h2 className="font-display text-[1.5rem] text-charcoal">Public findings card</h2>
+                  <p className="mb-4 mt-1 text-[0.9rem] text-slate">What {ownOrg.short_name} shows on the public News &amp; findings page, next to its verdicts.</p>
+                  <PublicChartsForm selected={(ownOrg.public_charts ?? []) as string[]} logoUrl={ownOrg.logo_url} />
+                </div>
+              )}
             </aside>
           </div>
         </section>

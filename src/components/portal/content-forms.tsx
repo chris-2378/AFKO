@@ -9,6 +9,8 @@ import {
   publishPost,
   publishVerdict,
   removeRelay,
+  savePublicCharts,
+  saveSettings,
   testSms,
   testUssd,
 } from "@/app/portal/content-actions";
@@ -316,5 +318,110 @@ export function UssdPhone() {
         {screen?.end && <p className="mt-3 text-[0.8rem] text-mist">Session ended.</p>}
       </div>
     </div>
+  );
+}
+
+// ---------------------------------------------------------------- public charts (FR-ORG-10)
+
+const CHART_CHOICES = [
+  { id: "reports_24h", label: "Reports in the last 24 hours", hint: "Hourly bars" },
+  { id: "reports_7d", label: "Reports in the last 7 days", hint: "Daily bars" },
+  { id: "events_week", label: "Events this week", hint: "Public events per day" },
+  { id: "intensity_by_area", label: "Felt intensity by area", hint: "Average per town" },
+  { id: "intensity_by_elevation", label: "Felt intensity by elevation", hint: "Average per height band" },
+];
+
+export function PublicChartsForm({ selected, logoUrl }: { selected: string[]; logoUrl: string | null }) {
+  const [state, action, pending] = useActionState(savePublicCharts, undefined);
+  return (
+    <form action={action} className="grid gap-3">
+      <fieldset className="grid gap-2">
+        <legend className="mb-1 text-[0.85rem] font-semibold text-charcoal">Charts on your public findings card</legend>
+        {CHART_CHOICES.map((c) => (
+          <label key={c.id} className="flex cursor-pointer items-start gap-3 rounded-xl border border-mist/70 p-3 has-[:checked]:border-indigo has-[:checked]:bg-indigo/5">
+            <input type="checkbox" name="charts" value={c.id} defaultChecked={selected.includes(c.id)} className="mt-1 size-4 accent-indigo" />
+            <span>
+              <span className="block text-[0.9rem] font-semibold text-charcoal">{c.label}</span>
+              <span className="block text-[0.8rem] text-slate">{c.hint}</span>
+            </span>
+          </label>
+        ))}
+      </fieldset>
+      <Field label="Logo (optional)" hint="An https:// link to a square image, or a path such as /images/partners/irgm.png">
+        <input name="logoUrl" defaultValue={logoUrl ?? ""} className="field-input !pl-4" placeholder="https://…" />
+      </Field>
+      <p className="text-[0.8rem] text-slate">Charts show totals and averages only, never a single report or person.</p>
+      <button className="btn btn-dark w-fit" disabled={pending}>
+        {pending ? "Saving…" : "Save public card"}
+      </button>
+      <Message state={state} />
+    </form>
+  );
+}
+
+// ---------------------------------------------------------------- system settings (FR-SA-05)
+
+export type SettingsValues = Record<string, number>;
+
+const SETTING_GROUPS: { title: string; fields: { name: string; label: string; step: string; hint?: string }[] }[] = [
+  {
+    title: "Location",
+    fields: [
+      { name: "wave_speed_km_s", label: "P-wave speed (km/s)", step: "0.1", hint: "Default 6" },
+      { name: "grid_spacing_m", label: "Search grid spacing (m)", step: "50", hint: "Default 500" },
+      { name: "zone_radius_km", label: "Event zone radius (km)", step: "1", hint: "Default 15" },
+      { name: "depth_km", label: "Assumed depth (km)", step: "0.5", hint: "Default 5" },
+    ],
+  },
+  {
+    title: "Filtering and scoring",
+    fields: [
+      { name: "area_cap_per_10_min", label: "Reports counted per quarter per 10 min", step: "1", hint: "Default 10" },
+      { name: "per_device_limit_min", label: "One report per device every (min)", step: "1", hint: "Default 10" },
+      { name: "seismoscope_agree_mm", label: "Seismoscope agreement threshold (mm)", step: "0.05", hint: "Default 0.8" },
+      { name: "band_high", label: "High confidence from", step: "0.01", hint: "Default 0.75" },
+      { name: "band_medium", label: "Medium confidence from", step: "0.01", hint: "Default 0.45" },
+    ],
+  },
+  {
+    title: "Late evidence window (hours)",
+    fields: [
+      { name: "late_station", label: "Stations", step: "0.5", hint: "Default 1" },
+      { name: "late_report", label: "Reports", step: "1", hint: "Default 24" },
+      { name: "late_seismoscope", label: "Seismoscopes", step: "1", hint: "Default 72" },
+    ],
+  },
+  {
+    title: "Monitored area",
+    fields: [
+      { name: "min_lat", label: "South (min latitude)", step: "0.01" },
+      { name: "max_lat", label: "North (max latitude)", step: "0.01" },
+      { name: "min_lon", label: "West (min longitude)", step: "0.01" },
+      { name: "max_lon", label: "East (max longitude)", step: "0.01" },
+    ],
+  },
+];
+
+export function SettingsForm({ values }: { values: SettingsValues }) {
+  const [state, action, pending] = useActionState(saveSettings, undefined);
+  return (
+    <form action={action} className="grid gap-5">
+      {SETTING_GROUPS.map((g) => (
+        <fieldset key={g.title}>
+          <legend className="mb-2 font-semibold text-charcoal">{g.title}</legend>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {g.fields.map((f) => (
+              <Field key={f.name} label={f.label} hint={f.hint}>
+                <input type="number" name={f.name} step={f.step} defaultValue={values[f.name]} required className="field-input !pl-4" />
+              </Field>
+            ))}
+          </div>
+        </fieldset>
+      ))}
+      <button className="btn btn-dark w-fit" disabled={pending}>
+        {pending ? "Saving…" : "Save settings"}
+      </button>
+      <Message state={state} />
+    </form>
   );
 }

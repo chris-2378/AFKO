@@ -4,6 +4,7 @@ import { Footer } from "@/components/footer";
 import { Navbar } from "@/components/navbar";
 import { ReportForm } from "@/components/report/report-form";
 import { SafetyPanel } from "@/components/report/safety-panel";
+import { ShakeSensor } from "@/components/report/shake-sensor";
 
 export const metadata: Metadata = {
   title: "Report a case · AFKO",
@@ -17,9 +18,10 @@ export default function ReportPage() {
       <main id="top">
         <PageHeader title="Report a case" intro="Tell us what you felt or saw. It takes under a minute and works without internet." />
         <section className="bg-paper px-4 pb-20 pt-6 md:px-5 md:pt-10">
-          <div className="mx-auto grid max-w-[1080px] gap-6 lg:grid-cols-[1fr_340px] lg:items-start">
+          <div className="mx-auto grid max-w-[1080px] grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start">
             <div>
               <ReportForm />
+              <ShakeSensor />
             </div>
             <SafetyPanel />
           </div>

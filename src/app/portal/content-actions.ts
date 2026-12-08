@@ -211,3 +211,68 @@ export async function testUssd(sessionId: string, phoneRaw: string, text: string
     return { error: (e as Error).message };
   }
 }
+
+// ---------------------------------------------------------------- public charts (FR-ORG-10)
+
+const CHART_IDS = ["reports_24h", "reports_7d", "events_week", "intensity_by_area", "intensity_by_elevation"];
+
+export async function savePublicCharts(_: FormState, fd: FormData): Promise<FormState> {
+  const r = await memberFor("manage_members");
+  if ("error" in r) return r;
+  const org = r.member.org;
+  if (!org) return { error: "Your account is not linked to an organisation." };
+  const charts = CHART_IDS.filter((id) => fd.getAll("charts").includes(id));
+  const logo = str(fd, "logoUrl", 300);
+  if (logo && !/^(https:\/\/|\/images\/)[^\s"'<>]+$/.test(logo)) return { error: "The logo must be an https:// link or a /images/ path." };
+  const { error } = await supabaseAdmin().from("organisations").update({ public_charts: charts, logo_url: logo || null }).eq("id", org.id);
+  if (error) return { error: `Could not save: ${error.message}` };
+  await audit(r.member, "organisation.charts_changed", { type: "organisation", id: org.id }, { charts, name: charts.join(", ") || "none" });
+  revalidatePath("/news");
+  revalidatePath("/portal/findings");
+  return { ok: charts.length ? `Saved. ${charts.length} chart${charts.length === 1 ? "" : "s"} now on your public card.` : "Saved. Your public card shows no charts." };
+}
+
+// ---------------------------------------------------------------- system settings (FR-SA-05)
+
+export async function saveSettings(_: FormState, fd: FormData): Promise<FormState> {
+  const r = await memberFor("super_admin");
+  if ("error" in r) return r;
+  const n = (k: string, min: number, max: number) => {
+    const v = Number(str(fd, k, 20));
+    if (!Number.isFinite(v) || v < min || v > max) throw new Error(`${k.replaceAll("_", " ")} must be between ${min} and ${max}.`);
+    return v;
+  };
+  let fusion: Record<string, unknown>;
+  let area: Record<string, number>;
+  try {
+    fusion = {
+      wave_speed_km_s: n("wave_speed_km_s", 2, 10),
+      grid_spacing_m: n("grid_spacing_m", 100, 5000),
+      zone_radius_km: n("zone_radius_km", 2, 60),
+      depth_km: n("depth_km", 0, 40),
+      area_cap_per_10_min: n("area_cap_per_10_min", 1, 100),
+      seismoscope_agree_mm: n("seismoscope_agree_mm", 0.05, 20),
+      late_window_h: { station: n("late_station", 0.1, 48), report: n("late_report", 1, 168), seismoscope: n("late_seismoscope", 1, 336) },
+      confidence_bands: { high: n("band_high", 0.3, 0.99), medium: n("band_medium", 0.1, 0.9) },
+      report_window_min: [5, 15],
+      per_device_limit_min: n("per_device_limit_min", 1, 120),
+    };
+    area = { min_lat: n("min_lat", -90, 90), max_lat: n("max_lat", -90, 90), min_lon: n("min_lon", -180, 180), max_lon: n("max_lon", -180, 180) };
+  } catch (e) {
+    return { error: (e as Error).message };
+  }
+  const bands = fusion.confidence_bands as { high: number; medium: number };
+  if (bands.medium >= bands.high) return { error: "The medium band must be below the high band." };
+  if (area.min_lat >= area.max_lat || area.min_lon >= area.max_lon) return { error: "The map area's minimum must be below its maximum." };
+
+  const db = await supabaseSession(); // RLS: only the super admin may write settings
+  const at = new Date().toISOString();
+  const { error } = await db.from("settings").upsert([
+    { key: "fusion", value: fusion, updated_at: at },
+    { key: "map_area", value: area, updated_at: at },
+  ]);
+  if (error) return { error: `Could not save: ${error.message}` };
+  await audit(r.member, "settings.updated", { type: "settings", id: "fusion" }, { reason: "fusion and map area" });
+  revalidatePath("/portal/admin");
+  return { ok: "Saved. The next fusion run uses these values." };
+}

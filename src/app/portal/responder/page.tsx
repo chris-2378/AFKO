@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { AlertBadge } from "@/components/app/alert-status";
+import { LiveRefresh } from "@/components/app/live-refresh";
 import { Navbar } from "@/components/navbar";
 import { PortalHeader } from "@/components/portal/portal-header";
 import { requireMember } from "@/lib/auth/dal";
@@ -23,7 +24,8 @@ export default async function ResponderPage() {
       <main id="top">
         <PortalHeader member={member} current="responder" title="Responder view" intro="A field-ready summary of the official status, affected areas and latest public event." />
         <section className="bg-paper px-5 pb-24 pt-8 md:pt-10">
-          <div className="mx-auto grid max-w-[900px] gap-4">
+          <div className="mx-auto grid max-w-[900px] grid-cols-[minmax(0,1fr)] gap-4">
+            <LiveRefresh />
             {alert.reviewPending && (
               <p role="status" className="rounded-2xl border border-watch-strong/40 bg-watch/15 px-5 py-4 font-semibold text-charcoal">
                 Expert review required. Official warning not issued.

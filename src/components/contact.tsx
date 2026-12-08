@@ -4,7 +4,7 @@ import { ContactForm } from "./contact-form";
 export function Contact() {
   return (
     <section id="contact" aria-labelledby="contact-heading" className="bg-paper px-5 pb-20 pt-4 md:pb-24">
-      <div className="mx-auto grid max-w-[1080px] gap-8 lg:grid-cols-[1fr_1.25fr] lg:items-center lg:gap-16">
+      <div className="mx-auto grid max-w-[1080px] grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[minmax(0,1fr)_1.25fr] lg:items-center lg:gap-16">
         <div data-reveal="left">
           <h2 id="contact-heading" className="section-title">
             Special cases?

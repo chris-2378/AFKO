@@ -26,6 +26,7 @@ export function SafetyPanel() {
         <h2 id="contacts-heading" className="font-display text-[1.3rem] leading-tight text-charcoal">
           Emergency numbers
         </h2>
+        <p className="mt-1 inline-block rounded-full bg-watch/20 px-3 py-0.5 text-[0.78rem] font-semibold text-charcoal">Pending official approval</p>
         <ul className="mt-3 grid gap-2">
           {EMERGENCY_CONTACTS.map((c) => (
             <li key={c.number}>

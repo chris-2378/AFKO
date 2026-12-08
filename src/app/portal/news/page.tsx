@@ -51,7 +51,7 @@ export default async function NewsPortalPage({ searchParams }: { searchParams: P
               {DONE[done]}
             </p>
           )}
-          <div className="mx-auto grid max-w-[1080px] gap-8 lg:grid-cols-[1fr_380px]">
+          <div className="mx-auto grid max-w-[1080px] grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[minmax(0,1fr)_380px]">
             <div className="grid content-start gap-8">
               <div>
                 <h2 className="font-display text-[1.7rem] text-charcoal">Trending rumours</h2>

@@ -3,6 +3,7 @@
  * evidence record (SRS 5.1) or returns an error message for that item.
  */
 import { createHash } from "node:crypto";
+import { elevationAt } from "@/lib/map/elevation";
 import { QUARTER_BY_ID } from "@/lib/map/quarters";
 
 export type SensorRef = { id: string; code: string; kind: "station" | "seismoscope"; lat: number; lon: number; elevation_m: number | null };
@@ -24,11 +25,13 @@ export function stationPick(item: Record<string, unknown>, sensors: Map<string, 
   if (typeof item.id !== "string" || !UUID.test(item.id)) return { ok: false, error: "id must be a UUID" };
   const s = sensors.get(String(item.station ?? ""));
   if (!s || s.kind !== "station") return { ok: false, error: `unknown station ${String(item.station)}` };
-  const phase = item.phase === "S" ? "S" : item.phase === "P" || item.phase == null ? "P" : null;
-  if (!phase) return { ok: false, error: "phase must be P or S" };
+  // FR-ING-01: station ID, phase, UTC arrival time, amplitude and frequency are all required
+  const phase = item.phase === "S" ? "S" : item.phase === "P" ? "P" : null;
+  if (!phase) return { ok: false, error: "phase is required and must be P or S" };
   const t = time(item.time);
   if (!Number.isFinite(t) || !notFuture(t)) return { ok: false, error: "time must be a UTC time, not in the future" };
-  if (item.amplitude_um != null && !(isNum(item.amplitude_um) && item.amplitude_um > 0)) return { ok: false, error: "amplitude_um must be positive" };
+  if (!(isNum(item.amplitude_um) && item.amplitude_um > 0)) return { ok: false, error: "amplitude_um is required and must be positive (micrometres)" };
+  if (!(isNum(item.frequency_hz) && item.frequency_hz > 0 && item.frequency_hz <= 100)) return { ok: false, error: "frequency_hz is required and must be between 0 and 100" };
   return {
     ok: true,
     sensorCode: s.code,
@@ -44,7 +47,7 @@ export function stationPick(item: Record<string, unknown>, sensors: Map<string, 
       t_earliest: iso(t - 50),
       t_latest: iso(t + 50),
       clock_source: "gps",
-      measurement: { phase, amplitude_um: item.amplitude_um ?? null, frequency_hz: item.frequency_hz ?? null, ...sim(item) },
+      measurement: { phase, amplitude_um: item.amplitude_um, frequency_hz: item.frequency_hz, ...sim(item) },
       channel: item.channel === "simulator" ? "simulator" : "api",
     },
   };
@@ -124,6 +127,7 @@ export function reportItem(item: Record<string, unknown>, hash: (v: string) => s
       lat,
       lon,
       location_uncertainty_m: unc,
+      elevation_m: lat != null && lon != null ? elevationAt(lat, lon) : null,
       quarter_id: q?.id ?? null,
       t_earliest: iso(t - 10 * 60_000),
       t_latest: iso(t + 5 * 60_000),
@@ -132,6 +136,60 @@ export function reportItem(item: Record<string, unknown>, hash: (v: string) => s
       measurement: { type: typeof item.type === "string" ? item.type : "shaking", note: typeof item.note === "string" ? item.note.slice(0, 500) : "", ...sim(item) },
       reporter_hash: reporter,
       channel,
+    },
+  };
+}
+
+/**
+ * FR-ING-09: a shaking summary from a phone's motion sensor (peak acceleration,
+ * duration, confidence). Intensity from peak ground acceleration with Wald et al. (1999);
+ * trust is lower than a person's answer, because a phone can be knocked.
+ */
+export function phoneShake(item: Record<string, unknown>, hash: (v: string) => string): Result {
+  if (typeof item.id !== "string" || !UUID.test(item.id)) return { ok: false, error: "id must be a UUID" };
+  const t = time(item.at);
+  if (!Number.isFinite(t) || !notFuture(t)) return { ok: false, error: "at must be a time, not in the future" };
+  const peak = Number(item.peak_ms2);
+  const duration = Number(item.duration_s);
+  const confidence = Number(item.confidence);
+  if (!(peak > 0 && peak <= 20)) return { ok: false, error: "peak_ms2 must be 0–20" };
+  if (!(duration >= 0.5 && duration <= 120)) return { ok: false, error: "duration_s must be 0.5–120" };
+  if (!(confidence >= 0 && confidence <= 1)) return { ok: false, error: "confidence must be 0–1" };
+  const q = item.quarter_id ? QUARTER_BY_ID[String(item.quarter_id)] : null;
+  if (item.quarter_id && !q) return { ok: false, error: "unknown quarter_id" };
+  let lat = isNum(item.lat) ? item.lat : null;
+  let lon = isNum(item.lon) ? item.lon : null;
+  if (lat != null && lon != null && !inArea(lat, lon)) return { ok: false, error: "location outside the monitored area" };
+  let unc: number | null = isNum(item.accuracy_m) ? item.accuracy_m : lat != null ? 100 : null;
+  if (lat == null && q) {
+    lat = q.lat;
+    lon = q.lon;
+    unc = q.radiusM;
+  }
+  if (lat == null || lon == null) return { ok: false, error: "an approximate location (quarter or GPS) is required" };
+  const pgaCm = peak * 100;
+  const wald = pgaCm < 59 ? 2.2 * Math.log10(pgaCm) + 1 : 3.66 * Math.log10(pgaCm) - 1.66;
+  const mmi = Math.round(Math.min(10, Math.max(1, wald)) * 10) / 10;
+  const reporter = typeof item.device === "string" && item.device ? hash(item.device) : null;
+  return {
+    ok: true,
+    row: {
+      id: item.id,
+      source: "phone_shake",
+      source_ref: item.id,
+      lat,
+      lon,
+      location_uncertainty_m: unc,
+      elevation_m: elevationAt(lat, lon),
+      quarter_id: q?.id ?? null,
+      t_earliest: iso(t - 30_000),
+      t_latest: iso(t + duration * 1000 + 30_000),
+      clock_source: "device",
+      intensity_mmi: mmi,
+      measurement: { peak_ms2: Math.round(peak * 1000) / 1000, duration_s: Math.round(duration * 10) / 10, confidence: Math.round(confidence * 100) / 100, mmi_method: "Wald et al. 1999 (PGA)", ...sim(item) },
+      trust: Math.round((0.4 + 0.5 * confidence) * 100) / 100,
+      reporter_hash: reporter,
+      channel: item.channel === "simulator" ? "simulator" : "web",
     },
   };
 }

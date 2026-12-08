@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { AlertBadge } from "@/components/app/alert-status";
 import { Confidence } from "@/components/app/confidence";
 import { LabelBadge } from "@/components/app/rumour-label";
@@ -8,11 +8,11 @@ import { VerdictList, VerifiedMark } from "@/components/app/verdicts";
 import type { FindingEvent, PublicPost } from "@/lib/data/content";
 import { agoFrom, intensityWord } from "@/lib/reports";
 
-type Props = { posts: PublicPost[]; findings: FindingEvent[]; quarters: { id: string; name: string }[] };
+type Props = { posts: PublicPost[]; findings: FindingEvent[]; quarters: { id: string; name: string }[]; orgFindings?: ReactNode };
 
 const fold = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
-export function NewsExplorer({ posts, findings, quarters }: Props) {
+export function NewsExplorer({ posts, findings, quarters, orgFindings }: Props) {
   const checks = posts.filter((p) => p.category === "Rumour check");
   const news = posts.filter((p) => p.category !== "Rumour check");
   const [q, setQ] = useState("");
@@ -23,13 +23,13 @@ export function NewsExplorer({ posts, findings, quarters }: Props) {
   const shownNews = org === "all" ? news : news.filter((p) => p.org.id === org);
 
   return (
-    <div className="mx-auto grid max-w-[1080px] gap-14">
+    <div className="mx-auto grid max-w-[1080px] grid-cols-[minmax(0,1fr)] gap-14">
       {/* FR-PUB-07, -08, -09 */}
       <section id="rumours" aria-labelledby="rumours-heading" className="scroll-mt-28">
         <h2 id="rumours-heading" className="font-display text-[clamp(1.7rem,3.2vw,2.2rem)] leading-tight text-charcoal">
           Heard something? Check it here.
         </h2>
-        <div className="mt-4 grid gap-5 lg:grid-cols-[1fr_360px]">
+        <div className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
           <div className="min-w-0">
             <label htmlFor="rumour-search" className="sr-only">
               Search rumour checks
@@ -78,7 +78,9 @@ export function NewsExplorer({ posts, findings, quarters }: Props) {
         <h2 id="findings-heading" className="font-display text-[clamp(1.7rem,3.2vw,2.2rem)] leading-tight text-charcoal">
           What organisations found
         </h2>
-        <p className="mt-1 text-[0.95rem] text-slate">Each organisation&apos;s verdict on recent events, side by side. The approved alert level is the official one.</p>
+        <p className="mt-1 text-[0.95rem] text-slate">Each organisation&apos;s charts and verdicts, then every verdict on each recent event side by side. The approved alert level is the official one.</p>
+        {orgFindings && <div className="mt-4">{orgFindings}</div>}
+        <h3 className="mt-8 font-display text-[1.45rem] leading-tight text-charcoal">Verdicts on each event</h3>
         {findings.length === 0 ? (
           <p className="mt-4 rounded-[1.5rem] border border-mist/70 bg-white p-6 text-slate">No events in the last 7 days.</p>
         ) : (

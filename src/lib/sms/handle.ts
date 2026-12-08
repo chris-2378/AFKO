@@ -1,4 +1,5 @@
 import "server-only";
+import { elevationAt } from "@/lib/map/elevation";
 import { randomUUID } from "node:crypto";
 import { QUARTER_BY_ID } from "@/lib/map/quarters";
 import { supabaseAdmin } from "@/lib/supabase/server";
@@ -124,6 +125,7 @@ export async function saveReport(r: {
     lon: q.lon,
     // a town name alone is much less precise than a quarter
     location_uncertainty_m: r.townOnly ? 4000 : q.radiusM,
+    elevation_m: elevationAt(q.lat, q.lon),
     quarter_id: q.id,
     t_earliest: new Date(happened - 10 * 60_000).toISOString(),
     t_latest: new Date(Math.min(happened + 5 * 60_000, now)).toISOString(),

@@ -1,6 +1,6 @@
 # AFKO – Software Requirements Specification
 
-Multi-Source Seismic & Volcanic Monitoring for Mount Cameroon · Version 1.0 (hackathon prototype) · Dec 7, 2026 · @Agile Developer
+Multi-Source Seismic & Volcanic Monitoring for Mount Cameroon · Version 1.1 (hackathon prototype, as built) · Dec 8, 2026 · @Agile Developer
 
 ## 1. Introduction
 
@@ -8,7 +8,7 @@ AFKO is a free, offline-first platform that combines seismic station data, seism
 
 ### 1.1 Purpose
 
-This document specifies what AFKO must do for the hackathon prototype (15 hours, zero budget) and what it should do in later phases. It is written for the AFKO team, mentors and judges.
+This document specifies what AFKO must do for the hackathon prototype (15 hours, zero budget) and what it should do in later phases. It is written for the AFKO team, mentors and judges. Sections 1 to 9 are the requirements; section 10 describes the system as it is actually built, with test results, so the team can read how each part works.
 
 ### 1.2 Scope
 
@@ -138,12 +138,14 @@ The fusion engine reads and writes the same store, so late evidence re-scores an
 | Web app and API routes | Next.js (App Router) with TypeScript, hosted on Vercel's free plan | Free |
 | Database, sign-in, file storage, live updates | Supabase free plan: Postgres with row-level security, Auth, Storage, Realtime | Free |
 | Fusion engine | TypeScript module called by the ingestion routes on each new evidence, so no paid background jobs are needed | Free |
-| Maps | Leaflet with react-leaflet and the Leaflet.heat plugin | Free, open source |
-| Offline map | OpenStreetMap data packed into one PMTiles file, shown with protomaps-leaflet | Free |
-| Offline app | Service worker through Serwist; outbox in IndexedDB | Free, open source |
+| Maps | MapLibre GL through react-map-gl, with its built-in heatmap layer | Free, open source |
+| Offline map | OpenStreetMap data packed into one PMTiles file (`public/maps/fako.pmtiles`), styled with Protomaps basemaps | Free |
+| Offline app | A small hand-written service worker (`public/sw.js`); report outbox in IndexedDB | Free, open source |
 | Charts | Small hand-written SVG charts, to keep pages light | Free |
 | SMS and USSD | Africa's Talking sandbox and its phone simulator | Free |
-| Simulator | TypeScript script that sends scenario data to the ingestion API | Free |
+| Simulator | Node script (`scripts/simulate.mjs`) that sends scenario data to the ingestion API | Free |
+| Elevation | SRTM 90 m grid of Fako, pre-processed once into a 10 KB file (`src/lib/map/elevation-grid.json`) | Free (OpenTopoData) |
+| Scheduled clean-up | Vercel cron, once a day (`vercel.json`) | Free |
 | Code and deployment | GitHub repository connected to Vercel | Free |
 
 ## 4. Functional requirements
@@ -154,7 +156,7 @@ AFKO has 9 groups of functional requirements. Each has an ID and a tag: \[P\] is
 
 | ID | Requirement | Tag |
 | --- | --- | --- |
-| FR-ING-01 | Accept seismic station picks through an API: station ID, phase (P or S), arrival time in UTC, amplitude and frequency | P |
+| FR-ING-01 | Accept seismic station picks through an API: station ID, phase (P or S), arrival time in UTC, amplitude and frequency. All five are required; a pick missing one is rejected with a message naming the field | P |
 | FR-ING-02 | Receive a simulated station stream from the scenario simulator through the same API | P |
 | FR-ING-03 | Accept raw waveform files and pick arrival times automatically | F |
 | FR-ING-04 | Let a seismoscope custodian enter a reading in the portal: instrument ID, time read, time of the previous reading, peak displacement in mm, direction in degrees, optional photo | P |
@@ -328,7 +330,12 @@ Records are append-only. A correction creates a new record that points to the ol
 | verdicts | Each organisation's judgement on an event |
 | posts | News posts and rumour checks, with organisation, category and verdict label |
 | rumour\_submissions | Rumours sent in by the public or detected from SMS |
-| alerts | Proposed and approved alert levels and delivery records |
+| alerts | Proposed and approved alert levels |
+| alert\_deliveries | One row per SMS, relay or app delivery of an approved alert, with its status |
+| sms\_messages | Incoming and outgoing SMS, with the number hashed and masked only |
+| report\_media | Photos and voice notes attached to reports (files in a private storage bucket) |
+| public\_map\_updates | A tiny change signal (no data) that public and portal pages listen to for live refresh |
+| quarters, settings | The quarters list and the system settings (FR-SA-05) |
 | sms\_subscribers | Hashed phone numbers and subscribed quarters |
 | audit\_log | Every sign-in, approval, hold, post and setting change |
 
@@ -375,6 +382,8 @@ The score is shown as a number and as a word: High (0.75 or above), Medium (0.45
 | Red | Octagon, "Danger" | Confirmed event of intensity 6 or more, or an organisation's verdict of volcanic danger | "Follow evacuation guidance from civil protection now." |
 
 The system only proposes a level. An approver publishes it.
+
+A proposal is about what to tell people now, so it stays open only while the event is less than 6 hours old. After that the system withdraws it and records the withdrawal in the audit log. An approved alert is never changed by the system; only an approver can end it.
 
 ## 6. Non-functional requirements
 
@@ -478,17 +487,17 @@ Five scripted scenarios run from the simulator prove every judging criterion liv
 | 4 | Offline report and late evidence | Phone in airplane mode submits a report, a relay file and a seismoscope reading arrive hours later | Local Context | Report syncs once, no duplicate; event re-scores and shows "Updated" |
 | 5 | Approval, alert and rumour | Approver approves Yellow; SMS alert arrives in the sandbox; UB posts a verdict; a communications officer marks a trending rumour False | Usability, Local Context | Public status, findings card and rumour check show the correct organisation within 10 seconds |
 
-**Acceptance checklist**
+**Acceptance checklist** (results from the run on Dec 8, 2026; details in 10.9)
 
-- [ ] All three required sources enter through their adapters, plus the fire-alert stub
-- [ ] Events located with uncertainty oval, and fallback works with 2 stations
-- [ ] Confidence breakdown visible on every event
-- [ ] Pranks, duplicates and single-station noise filtered
-- [ ] Public app shows status, events, organisation findings, map, news and rumour checks
-- [ ] Organisation portal enforces roles; no public sign-up exists
-- [ ] Report form works offline and syncs without duplicates
-- [ ] SMS and USSD work in the Africa's Talking simulator
-- [ ] Public pages pass the 360 px, contrast and 5-second checks
+- [x] All three required sources enter through their adapters, plus the fire-alert stub and phone motion summaries
+- [x] Events located with uncertainty oval, and fallback works with 2 stations
+- [x] Confidence breakdown visible on every event
+- [x] Pranks, duplicates and single-station noise filtered
+- [x] Public app shows status, events, organisation findings, map, news and rumour checks
+- [x] Organisation portal enforces roles; no public sign-up exists
+- [x] Report form works offline and syncs without duplicates
+- [x] SMS and USSD work through the Africa's Talking webhooks (sending real texts needs the sandbox API key in Vercel)
+- [x] Public pages pass the 360 px check; contrast and the 5-second test still need a person outside the team
 
 ## 9. 15-hour build plan
 
@@ -507,3 +516,162 @@ The plan has four checkpoints: data flowing end to end by hour 5, features froze
 | 13 to 15 | Run all five scenarios, fix bugs | 360 px, contrast and offline checks | Rehearse demo, tick the acceptance checklist |
 
 If time runs short, cut in this order: the fire-alert stub, the relay box, the phone motion sensor, the USSD menu (keep SMS). Never cut the fusion engine, the filtering or the simulator, because they carry 30% of the score.
+
+## 10. The system as built
+
+This section is the team's own reference: what each part does, where it lives in the code, and what was tested. Live site: https://afko-rouge.vercel.app. Code: https://github.com/chris-2378/AFKO (branch `main`, deployed automatically by Vercel).
+
+### 10.1 How one piece of evidence travels
+
+1. **It arrives** through one of the entry points in 10.3, for example a phone report on `/api/reports`, an SMS on `/api/sms/inbound` or a station pick from the simulator on `/api/ingest`.
+2. **An adapter turns it into one evidence record** (5.1) in `src/lib/ingest/adapters.ts`, `src/lib/report-evidence.ts` or `src/lib/sms/handle.ts`. The adapter checks the fields, sets the time window and attaches elevation from the SRTM grid (`src/lib/map/elevation.ts`). For reports it also sets the felt intensity; for phone shaking summaries it converts peak acceleration to intensity with Wald et al. (1999). Phone numbers and device IDs are only ever stored as salted hashes.
+3. **Duplicates stop here.** The same ID twice gives `already_received`. A second report from the same device or number within 10 minutes is stored as a correction of the first (FR-FIL-02).
+4. **Fusion runs** (`src/lib/fusion/run.ts`) over the time window around the new evidence, padded by 6 hours, so late evidence lands in its existing event. Runs are queued one at a time, so two arrivals never save at once.
+5. **The pure engine** (`src/lib/fusion/engine.ts`, no database) groups, locates, scores and sets the status (10.4).
+6. **The results are saved.** An event keeps its ID when most of its evidence is the same. If anything visible changed, the old state is copied to `event_versions` first and the version number goes up; the public sees "Updated". Re-running with no new information creates no new version. Evidence gets its `event_id` and any quality flag (low, rejected, with a reason).
+7. **An alert level is proposed** (5.6) and written to `alerts` with status `proposed`, and an audit entry is added. Nothing reaches the public until an approver acts.
+8. **Pages refresh.** A database trigger writes a row to `public_map_updates`. The public cases page, the analyst map and the responder view listen through Supabase Realtime and refresh within a couple of seconds; they also check every 20 seconds as a fallback, or every 2 minutes on a low battery.
+
+### 10.2 The fusion engine in detail
+
+| Step | What it does | Settings used |
+| --- | --- | --- |
+| Station triggers | P picks within 20 s of the first pick form one trigger, with one pick per station | pick window 20 s |
+| Location (3+ stations) | Tests grid points every 500 m over the zone and keeps the point whose predicted P arrivals (6 km/s, 5 km depth) fit best. The oval covers points that fit almost as well. Fit error (RMS) is shown | wave speed, grid spacing, depth |
+| Fallback (fewer than 3 stations) | Weighted centre of the strongest seismoscope readings and reports, with a larger circle labelled "Lower precision" | |
+| Attaching other evidence | Reports, seismoscope readings and phone summaries join the trigger whose time they overlap and whose centre is within the zone radius; each source has its own late window (1 h stations, 24 h reports, 72 h seismoscopes) | zone radius 15 km, late windows |
+| Felt-only groups | Evidence with no station trigger is grouped by overlapping time and distance | zone radius |
+| Magnitude | Indicative local magnitude from station amplitudes (median), labelled "indicative" | |
+| Felt intensity check | Expected intensity at each report's distance; reports far from it are flagged and do not count as consistent | |
+| Area cap | At most 10 reports counted per quarter per 10 minutes | area cap |
+| Trust | Reporters with confirmed history 1.3, linked to held pranks 0.3, otherwise as stored (anonymous 1.0, phone sensor 0.4–0.9 by sensor confidence) | |
+| Confidence | C = 0.5 S + 0.2 K + 0.3 P exactly as in 5.3; the event page shows each part with its working | bands 0.75 / 0.45 |
+| Status | The six rules in 5.5. A burst whose intensity does not fall with distance is "Suspected prank: held"; one station alone is "Noise" | |
+| Elevation bands | Consistent reports grouped as below 500 m, 500–1,000 m, 1,000–2,000 m, above 2,000 m, with average and highest intensity | SRTM grid |
+| 7-day baseline | Counts real events in the 24 hours before each event against the daily average of the 7 days before that; "clearly above" means at least 3 events and at least 3 times the usual rate. A confirmed event during such activity is proposed as Yellow even if its intensity alone would be Green | |
+| Offline sensors | Stations with no data in the 30 minutes before the event, or marked offline or in maintenance, are listed on the event with the time they went silent; they do not count as working, which is why S stays honest | |
+
+All settings in the right-hand column are edited by the super admin on the Organisations page (FR-SA-05) and stored in the `settings` table.
+
+### 10.3 Entry points (APIs)
+
+| Route | Who calls it | Notes |
+| --- | --- | --- |
+| `POST /api/reports` | Public report form (outbox) | No login. Answers only `received` or `already_received` (NFR-SEC-02). 20 per connection per 10 minutes |
+| `POST /api/reports/media` | Outbox, after the text is sent | Photo (200 KB or less, up to 2) or voice note (60 s or less). Checked against the report's device hash. Stored in the private `report-media` bucket; organisations see them through 15-minute links |
+| `POST /api/shakes` | Shaking sensor on the report page | Phone motion summary. One per device per 10 minutes |
+| `POST /api/rumours` | Public "check a rumour" form | Rate-limited |
+| `POST /api/ingest` | Partners, gateways, the simulator | Needs `INGEST_API_KEY`. Sources: sensors, station, seismoscope (JSON or CSV), report, phone\_shake, fire, truth (simulator answer key). Up to 2,000 items per call |
+| `POST /api/sms/inbound`, `/api/sms/delivery`, `/api/ussd` | Africa's Talking | The URL carries `SMS_WEBHOOK_TOKEN` |
+| `GET, POST /lite` | Basic browsers | Light mode: one HTML page with no JavaScript, about 5 KB. The form posts back to the same address |
+| `GET /api/cron/maintenance` | Vercel cron, daily at 02:30 | Deletes phone and device hashes older than 90 days (NFR-SEC-05). Needs `CRON_SECRET`; the same clean-up also runs once a day after a report arrives |
+| `/auth/callback` | Supabase emails and Google sign-in | Members only; unknown Google accounts are refused |
+
+### 10.4 Public pages
+
+| Page | What is on it |
+| --- | --- |
+| `/` | Hero with the current status, "Heard something? Check it here", how AFKO works, partners, contact |
+| `/report` | The report form: type, three shaking questions, sounds, signs, when, where (GPS, pin or quarter), note, photo or voice note. Each report shows Saved on phone, Waiting to send, Sent, Could not send or Already received. The outbox can be exported as a relay file. Below the form is the optional shaking sensor; beside it, safety guidance and emergency numbers, marked "Pending official approval" |
+| `/cases` | Status panel, recent events with confidence, and the cases map grouped by quarter, with time and type filters and offline map download |
+| `/news` | Organisation findings cards (each organisation's chosen charts and recent verdicts), verdicts on each event side by side with the official level, the news feed with an organisation filter, and searchable rumour checks |
+| `/lite` | Status, recent events, rumour checks and a plain report form, in English or French. Phones on 2G or with data saver are offered it automatically |
+| `/privacy`, `/terms` | Privacy policy and terms, in English and French |
+
+Every public page has the English/French switch in the header and an offline banner that shows when the information was last updated.
+
+### 10.5 Portal pages and who can open them
+
+| Page | Roles | What it does |
+| --- | --- | --- |
+| `/portal` | Every member | Overview of what this member can do |
+| `/portal/map` | Analyst, approver, responder, org admin (organisation allowed to view combined data) | Analyst map: stations, seismoscopes, offline sensors greyed, coverage gaps, event ovals, report heatmap, elevation bands, drone task area, accuracy panel. Refreshes live |
+| `/portal/events/[id]` | Same as the map | Event page: confidence by source with the working, 7-day baseline, seismoscope readings, intensity by elevation, arrival times and fit, evidence timeline with photos and voice notes, version history, offline sensors |
+| `/portal/alerts` | Approver decides; analysts can read | Open proposals with Approve and send or Hold (reason required); approved alerts with End |
+| `/portal/responder` | Responder | Large status card (where, how bad, how sure, what to do, last updated), affected neighbourhoods. Refreshes live |
+| `/portal/findings` | Analyst, communications officer | Publish or change the organisation's verdict on each recent event |
+| `/portal/news` | Communications officer | Publish news, answer trending rumours (grouped public submissions and SMS keyword spikes), dismiss them |
+| `/portal/sms` | Approver, org admin (alert-approving organisation) | SMS log (masked numbers), subscribers, relays, delivery results, test phone and USSD tester |
+| `/portal/relay` | Analyst, org admin | Import a relay file; its hash is checked before import |
+| `/portal/sensors` | Org admin registers; custodians enter readings | Stations and seismoscopes, custodians, manual readings and CSV upload |
+| `/portal/members` | Org admin | Invite, change roles and remove members of their own organisation; choose the organisation's public charts and logo |
+| `/portal/admin` | Super admin | Organisations and their permissions, suspend, system settings, audit log |
+
+Sign-in is by email and password or Google, for existing members only. There is no sign-up page. The AFKO super admin runs the system but cannot approve alerts or publish verdicts or news for another organisation.
+
+### 10.6 Offline, low bandwidth and low battery
+
+- **Outbox:** each report is saved in IndexedDB with its own ID and UTC time before anything is sent, and retried every 30 seconds and whenever the connection returns. Photos and voice notes follow the text and are retried separately.
+- **Cached pages:** the service worker keeps the last copy of the public pages; the offline map of Fako can be saved from the cases page.
+- **Relay box:** any phone can export its unsent reports as a file that carries a SHA-256 hash and the device ID (NFR-SEC-08); an organisation imports it at `/portal/relay`, and reports already received are skipped.
+- **Light mode:** `/lite`, about 5 KB, no JavaScript, works on any browser.
+- **Low battery (below 20%, not charging):** the outbox retries every 2 minutes instead of 30 seconds, the shaking sensor switches off, and live pages fall back to refreshing every 2 minutes.
+- **SMS and USSD** need no data at all (4.9).
+
+### 10.7 Security and privacy as built
+
+- Row-level security is on for every table; public pages read through server code that returns totals and neighbourhood-level zones only.
+- Phone numbers are stored as salted hashes and masked text (for example +237 6••••••83), plus an encrypted copy used only to send alerts. Device IDs are hashed. Hashes older than 90 days are deleted daily.
+- Report photos and voice notes are in a private bucket, shown to organisations through links that expire after 15 minutes.
+- Secrets live only in `.env.local` and in Vercel's environment variables, never in the repository.
+- Members cannot change their own roles (database rule); every sign-in, decision, post and setting change goes to the audit log.
+
+### 10.8 Scripts
+
+| Command | What it does |
+| --- | --- |
+| `npm run sim -- history` | A week of small background events (for the 7-day baseline and charts) |
+| `npm run sim -- 1 2 3` (also 4, 6) | The scripted scenarios of section 8; each checks its pass condition and stops on failure. Add `--url https://afko-rouge.vercel.app` to run against the live site |
+| `npm run sim -- reset` | Shows which simulated rows would be removed; add `--yes` to remove them. Real data is never touched |
+| `npm run seed:accounts` | Demo organisations and member accounts (passwords go to the local `demo-accounts.local.md`, never to git) |
+| `npm run seed:sms` | Demo SMS subscribers, relays and rumours |
+| `npm run seed:content` | Demo news, rumour checks, verdicts and chosen charts; `--reset` removes them |
+| `node scripts/acceptance.mjs --url …` | 17 API checks from the hackathon checklist |
+| `node scripts/bench-fusion.mjs 1000` | Times the fusion engine on 1,000 records |
+| `npm run db:migrate` | Applies the SQL files in `supabase/migrations` |
+
+### 10.9 Test results (Dec 8, 2026)
+
+**Scenarios** (run with the simulator against the production build):
+
+| # | Result |
+| --- | --- |
+| 1 | Pass. 4 picks, 50 reports, 3 seismoscope readings and 5 phone summaries, all fused into one event: Confirmed felt event, confidence 0.93 (High), location error 0.19 km |
+| 2 | Pass. 15 SMS reports from Down Beach: "Suspected prank: held", confidence 0.15, hidden, no alert proposed |
+| 3 | Pass. One station alone: Noise, hidden, no proposal |
+| 4 | Pass. The relay file skipped the report already sent; the late seismoscope reading re-scored the same event from 0.55 to 0.88 and it shows "Updated" |
+| 5 | Pass through the real portal: approver approved Yellow, the public cases page showed "Watch" at the next refresh, deliveries were created for 3 subscribers and 4 relays in the affected quarters, the UB verdict and a False rumour check appeared on the public news page. Each publish step took about 5–7 seconds from this machine |
+| 6 | Pass. Two stations: located, "Lower precision", all three sources in one event |
+| History | 10 background events over 7 days; the busy last 24 hours is flagged above the baseline |
+
+**Checklist API checks** (`scripts/acceptance.mjs`), 17 of 17 passed:
+
+- Station picks with a missing field or an unknown station are rejected with a clear message, and ingest without the key is refused.
+- The CSV seismoscope summary is stored with clock source, battery and data quality.
+- The fire stub is accepted but never fused as shaking.
+- A report becomes one record with every field in 5.1, including elevation.
+- The public API returns no data.
+- The same ID twice gives one record, and a second report within 10 minutes corrects the first.
+- The report endpoint is rate-limited.
+- SMS "AFKO SHAKING BUEA STRONG RUMBLE" becomes a report (Buea Town, intensity 5.5, rumbling), and the USSD menu works.
+- Numbers are stored hashed and masked only.
+- Phone summaries are limited to one per device per 10 minutes.
+- Reports 25 km away stay out of the event.
+- 15 trusted reports from 3 quarters with no instruments give "Unverified felt report: readings requested" and no alert.
+- The light page is 4.7 KB with no scripts, and its form submits a report.
+
+**Performance:** the engine scores 1,000 records in 42–96 ms (NFR-PER-03). A full fusion run, including database reads and writes, took 5–7 s from a laptop in Cameroon because each database round trip took 250–900 ms there. On Vercel, close to the database, it is shorter.
+
+**Unit tests:** `node --test scripts/acceptance.test.mjs`, 8 of 8 passed.
+
+**Screens:** every public page and every portal page for each role was checked at 360 px and 1280 px, with no horizontal overflow and no browser errors.
+
+### 10.10 Known limits and set-up still needed
+
+- **Real SMS sending** needs `AT_API_KEY` (Africa's Talking sandbox key) in Vercel. Without it, alert deliveries are recorded as "Not sent" and nothing else breaks.
+- **`CRON_SECRET`** in Vercel enables the daily clean-up route; without it the clean-up still runs once a day when a report arrives.
+- **Contact email and phone** on the site are placeholders (`src/lib/constants.ts`).
+- **Demo data:** the organisations and their verdicts are demo accounts and placeholders, marked "(demo account)"; no real partner agreement exists. Station positions come from the demo scenario.
+- **Analyst map elevation bands:** the outlines on the analyst map are approximate shapes around the summit. The numbers (each record's elevation and intensity by band) come from the real SRTM grid.
+- **The shaking sensor** works only while the report page is open; background recording needs the native app (FR-ING-10, future).
+- **Still to check by people:** contrast (WCAG AA), the 5-second test with someone outside the team, and home-page load time on throttled 3G in browser developer tools.

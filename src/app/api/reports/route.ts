@@ -7,6 +7,7 @@ import { checkReport, type ReportPayload } from "@/lib/report-schema";
 import { reportEvidence } from "@/lib/report-evidence";
 import { reporterHash, supabaseAdmin } from "@/lib/supabase/server";
 import { runFusion } from "@/lib/fusion/run";
+import { purgeOldHashesDaily } from "@/lib/maintenance/retention";
 
 const TEN_MIN = 10 * 60 * 1000;
 const RATE_LIMIT = 20; // requests per IP per 10 minutes (NFR-SEC-07); per server instance
@@ -39,8 +40,10 @@ export async function POST(request: Request) {
   if (existing.error) return serverError(existing.error.message);
   if (existing.data) return Response.json({ status: "already_received" }, { status: 200 });
 
-  // FR-FIL-02: one report per device per 10 minutes; a later one corrects the first
-  const since = new Date(now - TEN_MIN).toISOString();
+  // FR-FIL-02: one report per device per 10 minutes (FR-SA-05 setting); a later one corrects the first
+  const { data: fusionSetting } = await db.from("settings").select("value").eq("key", "fusion").maybeSingle();
+  const limitMin = Number((fusionSetting?.value as { per_device_limit_min?: number } | null)?.per_device_limit_min);
+  const since = new Date(now - (Number.isFinite(limitMin) && limitMin > 0 ? limitMin * 60_000 : TEN_MIN)).toISOString();
   const previous = await db
     .from("evidence")
     .select("id")
@@ -60,6 +63,7 @@ export async function POST(request: Request) {
   // re-score after replying, so the phone gets its answer fast
   const happened = Date.parse(report.createdAt) - report.minutesAgo * 60_000;
   after(() => runFusion(happened - 15 * 60_000, happened + 5 * 60_000, "new public report").catch((e) => console.error("[fusion]", e)));
+  after(() => purgeOldHashesDaily().catch((e) => console.error("[retention]", e)));
   return Response.json({ status: previous.data ? "updated" : "received" }, { status: previous.data ? 200 : 201 });
 }
 

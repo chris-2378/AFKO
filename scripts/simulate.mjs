@@ -6,6 +6,7 @@
  *
  *   npm run sim                 sensors + scenarios 1, 2 and 3
  *   npm run sim -- 1            one scenario (1, 2, 3, 4 or 6)
+ *   npm run sim -- history      a week of background events (baseline, charts)
  *   npm run sim -- reset        preview what reset would remove (changes nothing)
  *   npm run sim -- reset --yes  remove simulator evidence, its events and unapproved alerts
  *   npm run sim -- 1 --url https://afko.vercel.app
@@ -73,7 +74,7 @@ const QUARTERS = {
   "limbe-down-beach": [4.0, 9.2114, 900],
 };
 
-const EVIDENCE = new Set(["station", "seismoscope", "report"]);
+const EVIDENCE = new Set(["station", "seismoscope", "report", "phone_shake"]);
 
 async function send(source, items, query = "") {
   // every evidence item is marked, so `reset` can remove simulator data and nothing else
@@ -91,7 +92,7 @@ async function send(source, items, query = "") {
 function showFusion(label, result) {
   const f = result?.fusion;
   if (!f) return console.log(`  ${label}: accepted ${result.accepted}, duplicates ${result.duplicates}`);
-  console.log(`  ${label}: accepted ${result.accepted}, duplicates ${result.duplicates}; fused ${f.evidence} items in ${f.fuseMs} ms (${f.totalMs} ms with saving)`);
+  console.log(`  ${label}: accepted ${result.accepted}, duplicates ${result.duplicates}; scored ${f.evidence} items in ${f.fuseMs} ms (${f.totalMs} ms with database load and saving)`);
 }
 
 function pass(condition, message) {
@@ -177,6 +178,33 @@ function scopeReading(code, origin, lat, lon, peak, { agree = true, previous = o
   };
 }
 
+/** Phone motion summaries (FR-ING-09) from phones lying still in nearby quarters. */
+function shakes(origin, lat, lon, ml, plan) {
+  const out = [];
+  for (const [quarterId, n] of Object.entries(plan)) {
+    const [qlat, qlon] = QUARTERS[quarterId];
+    for (let i = 0; i < n; i++) {
+      const mmi = clamp(expectedMmi(ml, hypo(distanceKm(lat, lon, qlat, qlon))) + gauss() * 0.3, 2, 9);
+      // inverse of Wald (1999): MMI → PGA (cm/s²) → m/s²
+      const pga = mmi < 5 ? 10 ** ((mmi - 1) / 2.2) : 10 ** ((mmi + 1.66) / 3.66);
+      out.push({
+        id: randomUUID(),
+        device: `sim-${randomUUID()}`,
+        at: iso(origin + (travelS(distanceKm(lat, lon, qlat, qlon)) + Math.random() * 2) * 1000),
+        peak_ms2: Math.round(clamp(pga / 100, 0.15, 19) * 1000) / 1000,
+        duration_s: Math.round((2 + Math.random() * 6) * 10) / 10,
+        confidence: Math.round((0.6 + Math.random() * 0.3) * 100) / 100,
+        quarter_id: quarterId,
+        channel: "simulator",
+      });
+    }
+  }
+  return out;
+}
+
+/** Arrival time for backfilled history (honoured only for simulated items). */
+const arrived = (items, delayMs) => items.map((i) => ({ ...i, received_at: iso(Math.min(Date.now(), Date.parse(i.time ?? i.at ?? i.read_at) + delayMs)) }));
+
 // ---------- scenarios ----------
 async function scenario1(at = Date.now() - 3 * MIN) {
   console.log("\nScenario 1: real event, one station dead");
@@ -195,7 +223,9 @@ async function scenario1(at = Date.now() - 3 * MIN) {
     scopeReading("SC-MUT", at, truth.lat, truth.lon, 0.4, { agree: false }),
   ]);
   showFusion("3 seismoscope readings (2 agree)", scopeResult);
-  const event = eventFor(scopeResult.fusion, at);
+  const shakeResult = await send("phone_shake", shakes(at, truth.lat, truth.lon, truth.magnitude, { "buea-town": 2, molyko: 2, "great-soppo": 1 }));
+  showFusion("5 phone motion summaries", shakeResult);
+  const event = eventFor(shakeResult.fusion, at);
   const errorKm = event.lat == null || event.lon == null ? Infinity : distanceKm(truth.lat, truth.lon, event.lat, event.lon);
   pass(stationResult.accepted === 4 && reportResult.accepted === reps.length && scopeResult.accepted === 3, "all three evidence sources were accepted");
   pass(event.members >= 57, "the fused event contains at least the 57 items from all three sources");
@@ -280,6 +310,36 @@ async function scenario6(at = Date.now() - (7 + Math.random() * 13) * H) {
     `two-station fallback returns a located Lower precision event (got ${event.status}, ${event.precision}, ${event.members} items)`,
   );
   printEvents(reportResult.fusion, at);
+}
+
+/**
+ * A week of ordinary background activity (FR-FUS-12 baseline, 7-day charts): about one
+ * small located event a day for six days, then a busier last 24 hours.
+ */
+async function history() {
+  console.log("\nHistory: 7 days of small events, busier in the last 24 hours");
+  const now = Date.now();
+  const spots = [
+    [4.2, 9.17], [4.18, 9.2], [4.15, 9.24], [4.22, 9.25], [4.12, 9.21], [4.24, 9.13], [4.17, 9.28],
+  ];
+  const plans = [{ molyko: 2, "buea-town": 2 }, { bokwango: 3 }, { "great-soppo": 2, bonduma: 2 }, { muea: 2, "mile-16": 1 }, { "buea-town": 3, molyko: 1 }];
+  const times = [];
+  for (let d = 6; d >= 1; d--) times.push(now - d * 24 * H - Math.random() * 10 * H - 2 * H);
+  for (let i = 0; i < 4; i++) times.push(now - (2 + i * 4.5 + Math.random()) * H); // the busy day
+  let n = 0;
+  for (const at of times) {
+    const [lat, lon] = spots[n % spots.length];
+    const ml = 1.8 + Math.random() * 0.9;
+    const label = `history-${n}`;
+    await send("truth", [{ label, time: iso(at), lat, lon, magnitude: Math.round(ml * 10) / 10 }]);
+    await send("station", arrived(picks(at, lat, lon, ml, ["BUE", "EKN", "LIM", "BKG"]), 20_000));
+    await send("report", arrived(reports(at, lat, lon, ml, plans[n % plans.length], { spreadMin: 6 }), 4 * MIN));
+    const r = await send("phone_shake", arrived(shakes(at, lat, lon, ml, { molyko: 1, "buea-town": 1 }), 40_000));
+    const e = closest(r.fusion, at);
+    console.log(`  ${new Date(at).toISOString().slice(0, 16)}  ML ${ml.toFixed(1)}  → ${e.status}, confidence ${e.confidence}`);
+    n++;
+  }
+  console.log(`  ${times.length} events sent`);
 }
 
 /** The event this scenario created: the one whose origin time is nearest the true time. */
@@ -398,7 +458,8 @@ try {
       else if (s === "3") await scenario3();
       else if (s === "4") await scenario4();
       else if (s === "6") await scenario6();
-      else throw new Error(`Unknown scenario ${s}. Use 1, 2, 3, 4, 6 or reset.`);
+      else if (s === "history") await history();
+      else throw new Error(`Unknown scenario ${s}. Use 1, 2, 3, 4, 6, history or reset.`);
     }
     console.log("\nAll requested scripted acceptance checks passed.");
   }

@@ -83,7 +83,7 @@ export default async function AlertsPage({ searchParams }: { searchParams: Promi
           intro={decide ? "The fusion engine proposes a level. Nothing reaches the public until you approve it." : "Proposed and approved alert levels. Only approvers can decide."}
         />
         <section className="bg-paper px-5 pb-24 pt-8 md:pt-10">
-          <div className="mx-auto grid max-w-[1080px] gap-8">
+          <div className="mx-auto grid max-w-[1080px] grid-cols-[minmax(0,1fr)] gap-8">
             {done && DONE[done] && (
               <p role="status" className="rounded-2xl border border-forest/25 bg-forest/8 px-5 py-4 font-semibold text-forest">
                 {DONE[done]}

@@ -8,6 +8,7 @@
  *  FR-FUS-04  fallback: weighted centre of strongest seismoscopes + reports, "Lower precision"
  *  FR-FUS-05  indicative magnitude from station amplitudes
  *  FR-FUS-06  expected intensity per report; flag reports far from the event
+ *  FR-FUS-07  felt intensity summarised by elevation band
  *  FR-FUS-08  confidence C = 0.5 S + 0.2 K + 0.3 P with breakdown (SRS 5.3)
  *  FR-FUS-10  late evidence accepted within per-source windows
  *  FR-FUS-11  offline sensors listed with the effect on confidence
@@ -20,6 +21,7 @@
  *  FR-FIL-08  status by SRS 5.5;  FR-ALR-01 proposed level by SRS 5.6
  */
 import { distanceKm } from "@/lib/map/geo";
+import { bandOf, ELEVATION_BANDS } from "@/lib/map/elevation";
 import { nearestQuarter, QUARTER_BY_ID } from "@/lib/map/quarters";
 import type { FusionConfig } from "./config";
 import { azimuth, compass, expectedMmi, gridLocate, hypoKm, localMagnitude, magnitudeFromReports, type Location, type Pick } from "./seismology";
@@ -32,6 +34,7 @@ export type Evidence = {
   lat: number | null;
   lon: number | null;
   uncertaintyM: number | null;
+  elevationM?: number | null;
   quarterId: string | null;
   tEarliest: number; // ms
   tLatest: number; // ms
@@ -314,6 +317,18 @@ function score(g: Group, index: number, sensors: Sensor[], stationOf: (e: Eviden
     if (Math.abs(r.mmi! - exp) <= 1.5) consistent++;
     else if (exp < 2.5 && r.mmi! >= 3.5) quality[r.id] = { quality: "low", reason: `far from event: expected intensity ${exp.toFixed(1)}` };
   }
+  // FR-FUS-07: how strongly it was felt at each height on the mountain
+  const elevationBands = ELEVATION_BANDS.map((b) => {
+    const inBand = felt.filter((r) => bandOf(r.elevationM ?? null) === b.id && !quality[r.id]);
+    const m = inBand.map((r) => r.mmi!);
+    return {
+      id: b.id,
+      label: b.label,
+      reports: inBand.length,
+      meanMmi: m.length ? Math.round((m.reduce((a, x) => a + x, 0) / m.length) * 10) / 10 : null,
+      maxMmi: m.length ? Math.max(...m) : null,
+    };
+  }).filter((b) => b.reports > 0);
   const consistency = felt.length ? consistent / felt.length : counted.length ? 0.5 : 0;
   const quarters = new Set(counted.map(quarterOf).filter(Boolean));
   const spread = quarters.size >= 2 ? 1 : 0.5;
@@ -428,6 +443,7 @@ function score(g: Group, index: number, sensors: Sensor[], stationOf: (e: Eviden
       })),
       residuals: g.loc?.residuals.map((r) => ({ code: r.code, residualS: Math.round(r.residualS * 100) / 100 })) ?? [],
       originMs: g.loc?.originMs ?? null,
+      elevationBands,
       quarterCounts: Object.fromEntries([...quarters].map((q) => [q, counted.filter((r) => quarterOf(r) === q).length])),
       quarterNames: Object.fromEntries([...quarters].map((q) => [q, QUARTER_BY_ID[q as string]?.name ?? q])),
     },

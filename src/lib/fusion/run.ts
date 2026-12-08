@@ -1,6 +1,7 @@
 import "server-only";
 import { isDeepStrictEqual } from "node:util";
 import { supabaseAdmin } from "@/lib/supabase/server";
+import { elevationAt } from "@/lib/map/elevation";
 import { configFromSettings } from "./config";
 import { fuse, type Evidence, type FusedEvent, type Sensor } from "./engine";
 
@@ -14,6 +15,7 @@ type EvidenceRow = {
   lat: number | null;
   lon: number | null;
   location_uncertainty_m: number | null;
+  elevation_m: number | null;
   quarter_id: string | null;
   t_earliest: string;
   t_latest: string;
@@ -21,6 +23,7 @@ type EvidenceRow = {
   measurement: Record<string, unknown>;
   trust: number;
   quality: string;
+  quality_reason: string | null;
   reporter_hash: string | null;
   corrects_id: string | null;
   received_at: string;
@@ -53,7 +56,11 @@ type EventRow = {
 // One fusion run at a time per server instance, so two batches never create twin events.
 let queue: Promise<unknown> = Promise.resolve();
 export function runFusion(fromMs: number, toMs: number, reason: string) {
-  const job = queue.then(() => fuseWindow(fromMs, toMs, reason));
+  const job = queue.then(async () => {
+    const result = await fuseWindow(fromMs, toMs, reason);
+    await expireOldProposals().catch((e) => console.error("[alerts] expiry", e));
+    return result;
+  });
   queue = job.catch(() => {});
   return job;
 }
@@ -107,6 +114,7 @@ async function fuseWindow(fromMs: number, toMs: number, reason: string) {
     lat: r.lat,
     lon: r.lon,
     uncertaintyM: r.location_uncertainty_m,
+    elevationM: r.elevation_m ?? (r.lat != null && r.lon != null ? elevationAt(r.lat, r.lon) : null),
     quarterId: r.quarter_id,
     tEarliest: Date.parse(r.t_earliest),
     tLatest: Date.parse(r.t_latest),
@@ -129,8 +137,11 @@ async function fuseWindow(fromMs: number, toMs: number, reason: string) {
   }));
 
   const byId = new Map(evidence.map((e) => [e.id, e]));
-  const fused = fuse(evidence, sensors, cfg);
-  const fuseMs = performance.now() - t0;
+  const loadMs = performance.now() - t0;
+  const e0 = performance.now();
+  const fused = fuse(evidence, sensors, cfg); // NFR-PER-03: the scoring itself
+  const engineMs = performance.now() - e0;
+  await applyBaseline(fused);
 
   // ---------- save ----------
   const prevIds = [...new Set(live.map((r) => r.event_id).filter((x): x is string => !!x))];
@@ -159,19 +170,25 @@ async function fuseWindow(fromMs: number, toMs: number, reason: string) {
     lat: number | null;
     lon: number | null;
   }[] = [];
-  for (const f of fused) {
-    // keep the identity of the earlier event that holds most of this group's evidence
+  // keep the identity of the earlier event that holds most of each group's evidence
+  // (decided first, in order, so two groups never claim the same event)
+  const plan = fused.map((f) => {
     const counts = new Map<string, number>();
     for (const id of f.memberIds) {
       const prev = byId.get(id)?.previousEventId;
       if (prev && prevEvents.has(prev) && !claimed.has(prev)) counts.set(prev, (counts.get(prev) ?? 0) + 1);
     }
     const existingId = [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
+    if (existingId) claimed.add(existingId);
+    return { f, existingId };
+  });
+  const quality = new Map(live.map((r) => [r.id, `${r.quality ?? "ok"}|${r.quality_reason ?? ""}`]));
+  // then save the events in parallel: each one only touches its own rows
+  await Promise.all(plan.map(async ({ f, existingId }) => {
     const row = eventRow(f);
     let id: string;
     let version = 1;
     if (existingId) {
-      claimed.add(existingId);
       const prev = prevEvents.get(existingId)!;
       const changed =
         prev.area !== row.area ||
@@ -188,10 +205,10 @@ async function fuseWindow(fromMs: number, toMs: number, reason: string) {
         prev.magnitude !== row.magnitude ||
         prev.max_mmi !== row.max_mmi ||
         prev.proposed_level !== row.proposed_level ||
-        prev.t_start !== row.t_start ||
-        prev.t_end !== row.t_end ||
-        !isDeepStrictEqual(prev.breakdown, row.breakdown) ||
-        !isDeepStrictEqual(prev.offline_sensors, row.offline_sensors);
+        !sameTime(prev.t_start, row.t_start) ||
+        !sameTime(prev.t_end, row.t_end) ||
+        !isDeepStrictEqual(prev.breakdown, asStored(row.breakdown)) ||
+        !isDeepStrictEqual(prev.offline_sensors, asStored(row.offline_sensors));
       id = existingId;
       version = prev.version;
       if (changed) {
@@ -244,35 +261,41 @@ async function fuseWindow(fromMs: number, toMs: number, reason: string) {
     const byReason = new Map<string, string[]>();
     for (const [eid, q] of Object.entries(f.evidenceQuality)) {
       const k = `${q.quality}|${q.reason ?? ""}`;
+      if (quality.get(eid) === k) continue; // unchanged: no write
       byReason.set(k, [...(byReason.get(k) ?? []), eid]);
     }
-    for (const [k, ids] of byReason) {
-      const [quality, reasonText] = k.split("|");
-      await db.from("evidence").update({ quality, quality_reason: reasonText || null }).in("id", ids);
-    }
+    await Promise.all(
+      [...byReason].map(([k, ids]) => {
+        const [q, reasonText] = k.split("|");
+        return db.from("evidence").update({ quality: q, quality_reason: reasonText || null }).in("id", ids);
+      }),
+    );
 
     await proposeAlert(id, f);
-  }
+  }));
 
   // events that lost all their evidence (merged into another) are hidden, never deleted
   const orphaned = [...prevEvents.keys()].filter((k) => !claimed.has(k));
   if (orphaned.length) await db.from("events").update({ public_status: "Hidden", status: "Merged into another event" }).in("id", orphaned);
 
-  return { events: results, evidence: evidence.length, fuseMs: Math.round(fuseMs), totalMs: Math.round(performance.now() - t0) };
+  return { events: results, evidence: evidence.length, fuseMs: Math.round(engineMs * 10) / 10, loadMs: Math.round(loadMs), totalMs: Math.round(performance.now() - t0) };
 }
 
 function eventRow(f: FusedEvent) {
+  // stored rounded (≈1 m, 1 m, 0.1°, 1 ms) so a re-run with the same evidence compares equal
+  // to what the database gives back, and does not create an empty new version
+  const r = (v: number | null, digits: number) => (v == null ? null : Number(v.toFixed(digits)));
   return {
     area: f.area,
-    lat: f.lat,
-    lon: f.lon,
-    semi_major_km: f.semiMajorKm,
-    semi_minor_km: f.semiMinorKm,
-    bearing_deg: f.bearingDeg,
+    lat: r(f.lat, 5),
+    lon: r(f.lon, 5),
+    semi_major_km: r(f.semiMajorKm, 3),
+    semi_minor_km: r(f.semiMinorKm, 3),
+    bearing_deg: r(f.bearingDeg, 1),
     precision: f.precision,
-    fit_error_s: f.fitErrorS,
-    magnitude: f.magnitude,
-    max_mmi: f.maxMmi,
+    fit_error_s: r(f.fitErrorS, 3),
+    magnitude: r(f.magnitude, 2),
+    max_mmi: r(f.maxMmi, 2),
     status: f.status,
     public_status: f.publicStatus,
     confidence: f.confidence,
@@ -282,6 +305,44 @@ function eventRow(f: FusedEvent) {
     t_start: new Date(f.tStart).toISOString(),
     t_end: new Date(f.tEnd).toISOString(),
   };
+}
+
+/** Statuses that count as real activity for the baseline (noise, pranks and merged events do not). */
+const ACTIVITY = ["Confirmed felt event", "Detected, not felt", "Unverified felt report, seismoscope supported", "Unverified felt report: readings requested"];
+const DAY = 24 * H;
+
+/**
+ * FR-FUS-12: a rolling 7-day baseline. For each event, real events in the 24 hours up to it
+ * are compared with the daily average of the 7 days before; "clearly above" is at least 3
+ * events and at least 3 times the usual rate. SRS 5.6: a confirmed event during such a
+ * burst is proposed Yellow at least, even if it was felt only lightly.
+ */
+async function applyBaseline(fused: FusedEvent[]) {
+  const real = fused.filter((f) => ACTIVITY.includes(f.status));
+  if (!real.length) return;
+  const times = real.map((f) => (typeof f.breakdown.originMs === "number" ? f.breakdown.originMs : f.tStart));
+  const { data, error } = await supabaseAdmin()
+    .from("events")
+    .select("id,t_start,status")
+    .in("status", ACTIVITY)
+    .gte("t_start", new Date(Math.min(...times) - 8 * DAY).toISOString())
+    .lte("t_start", new Date(Math.max(...times)).toISOString())
+    .limit(5000);
+  if (error) throw new Error(`Could not load the activity baseline: ${error.message}`);
+  const thisRun = new Set(fused.flatMap((f) => f.previousEventIds));
+  // events saved earlier, plus the ones in this run (which may not be saved yet)
+  const starts = [...(data ?? []).filter((e) => !thisRun.has(e.id)).map((e) => Date.parse(e.t_start)), ...times];
+  real.forEach((f, i) => {
+    const t = times[i];
+    const last24h = starts.filter((s) => s > t - DAY && s <= t).length;
+    const perDay = Math.round((starts.filter((s) => s > t - 8 * DAY && s <= t - DAY).length / 7) * 10) / 10;
+    const above = last24h >= 3 && last24h >= 3 * Math.max(perDay, 0.34);
+    f.breakdown.baseline = { last24h, perDay, above };
+    if (above && (f.status === "Confirmed felt event" || f.status === "Detected, not felt") && (f.proposedLevel == null || f.proposedLevel === "green")) {
+      f.proposedLevel = "yellow";
+      f.breakdown.levelReason = "activity above the 7-day baseline";
+    }
+  });
 }
 
 /** SRS 5.4: confirmed history → 1.3, linked to rejected bursts → 0.3, otherwise as stored. */
@@ -306,10 +367,35 @@ async function reporterTrust(rows: EvidenceRow[]) {
   return out;
 }
 
+/** What a jsonb column gives back (undefined keys dropped). */
+const asStored = (v: unknown) => (v === undefined ? null : JSON.parse(JSON.stringify(v)));
+
+/** Postgres returns "…+00:00", the engine writes "…Z": compare the instants, not the text. */
+const sameTime = (a: string | null, b: string | null) => (a == null || b == null ? a === b : Date.parse(a) === Date.parse(b));
+
+/** A proposal is about what to tell people now: an event older than this no longer needs one. */
+export const PROPOSAL_RELEVANCE_MS = 6 * H;
+
+/** Withdraws open proposals for events that are no longer recent (runs with every fusion). */
+export async function expireOldProposals() {
+  const db = supabaseAdmin();
+  const { data: old } = await db
+    .from("alerts")
+    .select("id,event_id,events!inner(t_start)")
+    .eq("status", "proposed")
+    .lt("events.t_start", new Date(Date.now() - PROPOSAL_RELEVANCE_MS).toISOString());
+  if (!old?.length) return 0;
+  const ids = old.map((a) => a.id as string);
+  await db.from("alerts").update({ status: "superseded" }).in("id", ids).eq("status", "proposed");
+  await db.from("audit_log").insert(ids.map((id) => ({ action: "alert.withdrawn", target_type: "alert", target_id: id, details: { reason: "event older than 6 hours" } })));
+  return ids.length;
+}
+
 /** FR-ALR-01: propose a level; only an approver can publish it (FR-ALR-02). */
 async function proposeAlert(eventId: string, f: FusedEvent) {
   const db = supabaseAdmin();
-  if (!f.proposedLevel || f.proposedLevel === "green") {
+  const stale = Date.now() - f.tStart > PROPOSAL_RELEVANCE_MS;
+  if (!f.proposedLevel || f.proposedLevel === "green" || stale) {
     // the evidence no longer supports an open proposal: withdraw it (approved alerts stay for people to change)
     const { data, error } = await db.from("alerts").update({ status: "superseded" }).eq("event_id", eventId).eq("status", "proposed").select("id");
     if (error) throw new Error(`Could not withdraw alert proposal: ${error.message}`);
@@ -321,8 +407,13 @@ async function proposeAlert(eventId: string, f: FusedEvent) {
   }
   const { data, error: loadError } = await db.from("alerts").select("id,level,status,message,areas").eq("event_id", eventId).in("status", ["proposed", "approved"]);
   if (loadError) throw new Error(`Could not load alert proposals: ${loadError.message}`);
+  const burst = f.breakdown.levelReason === "activity above the 7-day baseline";
   const message =
-    f.proposedLevel === "red" ? "Follow evacuation guidance from civil protection now." : `Shaking felt near ${f.area}. Stay alert and follow official updates.`;
+    f.proposedLevel === "red"
+      ? "Follow evacuation guidance from civil protection now."
+      : burst
+        ? `More earthquakes than usual near ${f.area}. Stay alert and follow official updates.`
+        : `Shaking felt near ${f.area}. Stay alert and follow official updates.`;
   const areas = Object.values((f.breakdown.quarterNames ?? {}) as Record<string, string>);
   const same = (data ?? []).find((a) => a.level === f.proposedLevel);
   if (same) {

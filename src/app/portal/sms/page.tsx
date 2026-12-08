@@ -55,7 +55,7 @@ export default async function SmsPage() {
       <main id="top">
         <PortalHeader member={member} current="sms" title="SMS" intro="Approved alerts go by SMS to people who joined their quarter and to community relays, who reply OK to confirm." />
         <section className="bg-paper px-5 pb-24 pt-8 md:pt-10">
-          <div className="mx-auto grid max-w-[1080px] gap-8">
+          <div className="mx-auto grid max-w-[1080px] grid-cols-[minmax(0,1fr)] gap-8">
             <div className={`rounded-[1.5rem] border p-5 md:p-6 ${provider === "none" ? "border-watch-strong/40 bg-watch/15" : "border-mist/70 bg-white"}`}>
               <p className="font-semibold text-charcoal">
                 {provider === "none"

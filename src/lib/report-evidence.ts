@@ -1,3 +1,4 @@
+import { elevationAt } from "@/lib/map/elevation";
 import { QUARTER_BY_ID } from "@/lib/map/quarters";
 import type { ReportPayload } from "@/lib/report-schema";
 
@@ -32,6 +33,7 @@ export function reportEvidence(
     lat,
     lon,
     location_uncertainty_m: uncertainty,
+    elevation_m: lat != null && lon != null ? elevationAt(lat, lon) : null,
     quarter_id: quarter?.id ?? null,
     t_earliest: new Date(happened - 10 * 60_000).toISOString(),
     t_latest: new Date(Math.min(happened + 5 * 60_000, Math.max(created, Date.now()))).toISOString(),

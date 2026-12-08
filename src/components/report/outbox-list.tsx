@@ -112,6 +112,13 @@ export function Outbox({ highlightId }: { highlightId: string | null }) {
                 {STATE_LABEL[i.state]}
                 {i.state === "failed" && i.error ? `: ${i.error}` : ""}
               </p>
+              {!!i.media?.length && (
+                <p className="text-[0.8rem] text-slate">
+                  {i.media
+                    .map((m) => `${m.kind === "photo" ? "Photo" : "Voice note"}: ${m.state === "sent" ? "sent" : m.state === "failed" ? `not accepted${m.error ? ` (${m.error})` : ""}` : "waiting"}`)
+                    .join(" · ")}
+                </p>
+              )}
             </div>
             {(i.state === "sent" || i.state === "duplicate") && (
               <button type="button" onClick={() => removeItem(i.payload.id)} className="text-[0.8rem] font-semibold text-slate hover:text-charcoal" aria-label="Remove from this list">
