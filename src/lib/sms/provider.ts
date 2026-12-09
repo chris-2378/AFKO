@@ -21,8 +21,25 @@ export function smsSandbox() {
 
 type Recipient = { number?: string; status?: string; statusCode?: number; messageId?: string };
 
-export async function sendSms(phones: string[], message: string): Promise<SendResult[]> {
+/**
+ * `from`: reply from the shortcode the person texted, so the answer lands in the
+ * same conversation on their phone. If Africa's Talking refuses that sender, the
+ * message is sent again from the default sender, so a reply is never lost.
+ */
+export async function sendSms(phones: string[], message: string, from?: string): Promise<SendResult[]> {
   if (!phones.length) return [];
+  const sender = from && /^\d{3,8}$/.test(from) ? from : undefined;
+  if (sender) {
+    const first = await sendBatch(phones, message, sender);
+    const retry = first.filter((r) => !r.ok).map((r) => r.phone);
+    if (!retry.length) return first;
+    const again = new Map((await sendBatch(retry, message)).map((r) => [r.phone, r]));
+    return first.map((r) => again.get(r.phone) ?? r);
+  }
+  return sendBatch(phones, message);
+}
+
+async function sendBatch(phones: string[], message: string, from?: string): Promise<SendResult[]> {
   if (smsProvider() === "none") return phones.map((phone) => ({ phone, ok: false, status: "not_sent", error: "No SMS provider set up (AT_API_KEY is empty)." }));
 
   const base = smsSandbox() ? "https://api.sandbox.africastalking.com" : "https://api.africastalking.com";
@@ -30,7 +47,8 @@ export async function sendSms(phones: string[], message: string): Promise<SendRe
   for (let i = 0; i < phones.length; i += 100) {
     const batch = phones.slice(i, i + 100);
     const body = new URLSearchParams({ username: process.env.AT_USERNAME!, to: batch.join(","), message, bulkSMSMode: "1" });
-    if (process.env.AT_SENDER_ID) body.set("from", process.env.AT_SENDER_ID);
+    const sender = from ?? process.env.AT_SENDER_ID;
+    if (sender) body.set("from", sender);
     try {
       const res = await fetch(`${base}/version1/messaging`, {
         method: "POST",

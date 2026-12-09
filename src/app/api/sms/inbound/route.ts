@@ -27,7 +27,7 @@ export async function POST(request: Request) {
 
   const { reply, fusion } = handled;
   after(async () => {
-    const [r] = await sendSms([phone], reply);
+    const [r] = await sendSms([phone], reply, (f.to ?? "").trim()); // reply from the shortcode they texted
     await logOutgoing(phone, reply, { reply_to: f.id ?? null, status: r?.status, provider: smsProvider(), error: r?.error });
     if (fusion) await runFusion(fusion.fromMs, fusion.toMs, "SMS report").catch((e) => console.error("[fusion]", e));
   });
