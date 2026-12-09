@@ -463,3 +463,19 @@ The demo uses **simulated data**: a script plays stations, seismoscopes, phones 
 - **Map shapes:** the elevation outlines on the analyst map are approximate.
 - **Contact details** on the home page are placeholders until the team provides real ones.
 - **Emergency numbers** stay "Pending official approval" until an authority confirms them.
+- **Ndemi** needs the `GEMINI_API_KEY` setting (in `.env.local` and on Vercel). Without it, Ndemi says it is not switched on yet; everything else keeps working.
+
+## 12. Added for the presentation
+
+| Feature | Where | What it does |
+|---|---|---|
+| **Ndemi, the AFKO assistant** | Button at the bottom right of every public page; section on the home page; "Explain with Ndemi" under alerts, events and rumour checks | Answers questions in simple English or French: what an alert means, how the confidence score was worked out, what to do. It is named after *Mongo ma Ndemi*, the Bakweri name for Mount Cameroon. It only explains; it never raises or changes an alert. Questions are limited per person and checked before they are sent. |
+| **Four partners** | Home page partners section | MINAT, IRGM, University of Buea and the Regional Delegation of Scientific Research and Innovation (South West). MINAT is the only organisation with simulated demo content. |
+| **Alerts on every phone with the app** | Install bar and *Alerts on this phone* | New default choice: **All of Fako, every alert**. When someone opens the installed app, one tap turns alerts on. |
+| **Raise an alert now** | `/portal/alerts` (approvers) | When a trusted body has confirmed a danger, an approver can raise an alert directly, without waiting for an event. It still goes through every channel in section 5.2. |
+| **Simpler SMS page** | `/portal/sms` | The test (trigger) phone is at the top with the flow explained; everything else folds away. |
+| **Leaner dashboard** | `/portal` | Live status, three key numbers, and the six main tabs; the other sections sit under **More**. |
+| **Simulation** | `/portal/simulation` (analysts, admins and approvers of organisations that can see combined data) | Ndemi writes a realistic scenario for the organisation (a felt quake, a prank burst, a small quake nobody felt, and so on), using its earlier runs so each run is different. The real fusion engine scores it, and the page shows the outcome, the sources and how the score adds up. It is a sandbox: **nothing reaches the public**, and every result is labelled as simulated. |
+| **Drones and mesh** | `/portal/drones` | A simulated drone flight over Fako. Its readings hop through ground devices (stations, schools, quarters) over radio until one with internet sends them in. Readings with no route are kept on board and sent later; duplicate copies are dropped. Each reading is signed, so a forged one is refused (`/api/mesh`, which also needs a key). This shows how data could still arrive when the phone network is down. |
+
+**Tests run on 9 December 2026 before release:** portal test (overview, More menu, new organisation, two simulations, drones and mesh, gateway API, SMS page, phone and desktop widths, role limits) 33/33; offline test (all public pages in English and French, map, report sent on reconnect) 27/27; acceptance tests 8/8; type check, lint and build clean. Test rows were removed afterwards; the audit log was left untouched.

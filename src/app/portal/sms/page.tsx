@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { AlertBadge } from "@/components/app/alert-status";
 import { Navbar } from "@/components/navbar";
 import { AddRelayForm, RemoveRelay, TestPhone, UssdPhone } from "@/components/portal/content-forms";
@@ -9,7 +10,7 @@ import { agoFrom } from "@/lib/reports";
 import { smsProvider, smsSandbox } from "@/lib/sms/provider";
 import { smsWebhookConfigured } from "@/lib/sms/webhook";
 import { supabaseAdmin } from "@/lib/supabase/server";
-import { GlowPanel, Icon, Panel, Ring, Stat, Svg } from "@/components/portal/viz";
+import { Fold, GlowPanel, Icon, Panel, Ring, Stat, Svg } from "@/components/portal/viz";
 
 function perQuarterTotals(rows: { quarter_id: string }[]) {
   const m = new Map<string, number>();
@@ -60,15 +61,9 @@ export default async function SmsPage() {
   const maxReach = Math.max(1, ...perQuarterTotals(subs.data ?? []));
   const provider = smsProvider();
   const webhookConfigured = smsWebhookConfigured();
-
-  return (
-    <>
-      <Navbar />
-      <main id="top">
-        <PortalHeader member={member} current="sms" title="SMS" intro="Approved alerts go by SMS to people who joined their quarter and to community relays, who reply OK to confirm." />
-        <section className="bg-paper px-5 pb-24 pt-8 md:pt-10">
-          <div className="mx-auto grid max-w-[1080px] grid-cols-[minmax(0,1fr)] gap-8">
-            <div className={`rounded-[1.5rem] border p-5 md:p-6 ${provider === "none" ? "border-watch-strong/40 bg-watch/15" : "border-mist/70 bg-white"}`}>
+  const pendingAlerts = (await db.from("alerts").select("id", { count: "exact", head: true }).eq("status", "proposed")).count ?? 0;
+  const providerDetails = (
+            <div>
               <p className="font-semibold text-charcoal">
                 {provider === "none"
                   ? "No SMS provider is connected. Alerts are recorded here as Not sent; nothing leaves AFKO."
@@ -86,6 +81,57 @@ export default async function SmsPage() {
                 </p>
               )}
             </div>
+  );
+
+  return (
+    <>
+      <Navbar />
+      <main id="top">
+        <PortalHeader member={member} current="sms" title="SMS" intro="Approved alerts go by SMS to people who joined their quarter and to community relays, who reply OK to confirm." />
+        <section className="bg-paper px-5 pb-24 pt-8 md:pt-10">
+          <div className="mx-auto grid max-w-[1080px] grid-cols-[minmax(0,1fr)] gap-8">
+            <p className={`flex items-center gap-2 rounded-full px-4 py-2 text-[0.88rem] font-semibold ${provider === "none" || !webhookConfigured ? "bg-watch/20 text-charcoal" : "bg-forest/10 text-forest"}`}>
+              <span aria-hidden="true" className={`size-2 rounded-full ${provider === "none" || !webhookConfigured ? "bg-watch-strong" : "bg-forest"}`} />
+              {provider === "none" ? "SMS provider not connected: messages are recorded, not sent." : !webhookConfigured ? "SMS provider connected; incoming messages not set up yet." : `SMS provider connected${smsSandbox() ? " (sandbox)" : ""}.`}
+            </p>
+
+            {admin && (
+              <div className="relative overflow-hidden rounded-[1.5rem] border border-mist/60 bg-white p-5 shadow-[0_14px_40px_-30px_rgb(34_42_94/0.6)] md:p-6" data-afko="sms-trigger">
+                <span aria-hidden="true" className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-orange via-watch to-mint" />
+                <h2 className="font-display text-[1.6rem] text-charcoal">Trigger: send a test SMS</h2>
+                <p className="mt-1 text-[0.92rem] text-slate">Handled exactly like a real SMS from a phone. The reply shows here instead of being sent.</p>
+                <ol className="mt-4 grid gap-2 text-[0.88rem] sm:grid-cols-3">
+                  {[
+                    ["1", "The SMS arrives", "A report, JOIN, STATUS, OK or RUMOUR."],
+                    ["2", "AFKO checks it", "Against stations and seismoscopes. A strong, confirmed event becomes a proposed alert."],
+                    ["3", "An approver sends it", "On the Alerts page. Then every phone with AFKO alerts on gets a notification, and SMS goes out."],
+                  ].map(([n, h, d]) => (
+                    <li key={n} className="flex gap-3 rounded-2xl bg-paper p-3">
+                      <span className="grid size-7 shrink-0 place-items-center rounded-full bg-indigo text-[0.8rem] font-bold text-mint">{n}</span>
+                      <span>
+                        <span className="block font-semibold text-charcoal">{h}</span>
+                        <span className="block text-slate">{d}</span>
+                      </span>
+                    </li>
+                  ))}
+                </ol>
+                <div className="mt-5">
+                  <TestPhone />
+                </div>
+                <p className="mt-4 text-[0.88rem] text-slate">
+                  {pendingAlerts ? (
+                    <>
+                      <strong className="text-charcoal">
+                        {pendingAlerts} alert{pendingAlerts === 1 ? "" : "s"} waiting for a decision.
+                      </strong>{" "}
+                    </>
+                  ) : null}
+                  <Link href="/portal/alerts" className="font-semibold text-indigo underline underline-offset-2">
+                    Open Alerts to approve, or raise an alert now
+                  </Link>
+                </p>
+              </div>
+            )}
 
             <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[minmax(0,1fr)_300px]">
               <GlowPanel>
@@ -112,8 +158,7 @@ export default async function SmsPage() {
               </div>
             </div>
 
-            <div>
-              <h2 className="font-display text-[1.7rem] text-charcoal">Alerts sent</h2>
+            <Fold title="Alerts sent" count={sent.length}>
               {sent.length === 0 ? (
                 <p className="mt-2 text-slate">No alert has been sent by SMS yet. Approving an alert sends it.</p>
               ) : (
@@ -162,8 +207,9 @@ export default async function SmsPage() {
                   })}
                 </div>
               )}
-            </div>
+            </Fold>
 
+            <Fold title="Who gets alerts, and community relays" count={subscriberPhones + relays.length}>
             <div className="grid gap-5 lg:grid-cols-2">
               <Panel kicker="Reach by quarter" title="Who gets alerts" accent="orange">
                 <p className="-mt-2 text-[0.88rem] text-slate">People join by sending JOIN and their quarter or town, and leave with STOP.</p>
@@ -222,22 +268,11 @@ export default async function SmsPage() {
                 )}
               </Panel>
             </div>
+            </Fold>
 
             {admin && (
-              <div className="rounded-[1.5rem] border border-mist/60 bg-white shadow-[0_14px_40px_-30px_rgb(34_42_94/0.6)] p-5 md:p-6">
-                <h2 className="font-display text-[1.4rem] text-charcoal">Test phone</h2>
-                <p className="mt-1 text-[0.88rem] text-slate">
-                  Handled exactly like a real SMS (reports, JOIN, STATUS, OK, RUMOUR). The reply is shown here instead of being sent.
-                </p>
-                <div className="mt-4">
-                  <TestPhone />
-                </div>
-              </div>
-            )}
-
-            {admin && (
-              <div className="rounded-[1.5rem] border border-mist/60 bg-white shadow-[0_14px_40px_-30px_rgb(34_42_94/0.6)] p-5 md:p-6">
-                <h2 className="font-display text-[1.4rem] text-charcoal">USSD test phone</h2>
+              <Fold title="USSD test phone">
+              <div>
                 <p className="mt-1 text-[0.88rem] text-slate">
                   The USSD menu for phones without data: report, status, alerts. Handled exactly like a real USSD session.
                 </p>
@@ -245,10 +280,11 @@ export default async function SmsPage() {
                   <UssdPhone />
                 </div>
               </div>
+              </Fold>
             )}
 
+            <Fold title="Recent messages" count={(msgs.data ?? []).length}>
             <div>
-              <h2 className="font-display text-[1.4rem] text-charcoal">Recent messages</h2>
               {(msgs.data ?? []).length === 0 ? (
                 <p className="mt-2 text-slate">No SMS yet.</p>
               ) : (
@@ -266,9 +302,13 @@ export default async function SmsPage() {
                 </ul>
               )}
             </div>
+            </Fold>
+
+            {admin && <Fold title="Connection settings">{providerDetails}</Fold>}
           </div>
         </section>
       </main>
     </>
   );
 }
+

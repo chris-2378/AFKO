@@ -6,7 +6,7 @@ import { PortalHeader } from "@/components/portal/portal-header";
 import { requireMember } from "@/lib/auth/dal";
 import { can, ORG_PERMS, ROLE_HELP, ROLE_LABEL } from "@/lib/auth/roles";
 import { getPulse } from "@/lib/data/pulse";
-import { GlowPanel, Histogram, Icon, Panel, Ring, STATUS_COLORS, StackBar, Stat, Svg } from "@/components/portal/viz";
+import { Fold, GlowPanel, Histogram, Icon, Panel, Ring, STATUS_COLORS, StackBar, Stat, Svg } from "@/components/portal/viz";
 
 export const metadata: Metadata = { title: "Portal · AFKO", robots: { index: false, follow: false } };
 
@@ -47,6 +47,18 @@ export default async function PortalHome({ searchParams }: { searchParams: Promi
       title: "Analyst map",
       text: "Events with their uncertainty ovals, stations, seismoscopes, the exact report heatmap and coverage gaps.",
       icon: Icon.pulse,
+    },
+    can(member, "run_simulation") && {
+      href: "/portal/simulation",
+      title: "Simulation",
+      text: "Ndemi makes test data for an organisation; see the outcome and how the score was calculated.",
+      icon: Icon.pulse,
+    },
+    can(member, "view_map") && {
+      href: "/portal/drones",
+      title: "Drones and mesh",
+      text: "How drone readings reach AFKO through the ground devices, and a test flight.",
+      icon: Icon.antenna,
     },
     can(member, "import_relay") && {
       href: "/portal/relay",
@@ -142,18 +154,22 @@ export default async function PortalHome({ searchParams }: { searchParams: Promi
               </div>
             </GlowPanel>
 
-            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-              <Stat icon={<Svg>{Icon.bell}</Svg>} accent="watch" value={pulse.pending} label="Waiting for a decision" hint="Proposed alert levels" />
-              <Stat icon={<Svg>{Icon.pulse}</Svg>} value={pulse.events7d.confirmed + pulse.events7d.review} label="Public events" hint="Last 7 days" />
-              <Stat icon={<Svg>{Icon.antenna}</Svg>} accent={pulse.stations.offline ? "orange" : "mint"} value={pulse.stations.offline} label="Stations offline" hint={pulse.stations.offline ? "Coverage gaps on the map" : "Full coverage"} />
-              {seeDeliveries ? (
-                <Stat icon={<Svg>{Icon.check}</Svg>} accent="forest" value={`${pulse.deliveries7d.confirmed}/${pulse.deliveries7d.total}`} label="Alerts confirmed" hint="Replies OK, last 7 days" />
-              ) : (
-                <Stat icon={<Svg>{Icon.people}</Svg>} accent="forest" value={pulse.reportsToday} label="Reports today" hint="Web, SMS, USSD and relays" />
-              )}
+            <div className="grid grid-cols-3 gap-2 sm:gap-3">
+              <Stat icon={<Svg>{Icon.bell}</Svg>} accent="watch" value={pulse.pending} label="Waiting" hint="Alerts to decide" />
+              <Stat icon={<Svg>{Icon.pulse}</Svg>} value={pulse.events7d.confirmed + pulse.events7d.review} label="Events" hint="Last 7 days" />
+              <Stat icon={<Svg>{Icon.people}</Svg>} accent="forest" value={pulse.reportsToday} label="Reports" hint="Last 24 hours" />
             </div>
-
-            <div className="grid grid-cols-[minmax(0,1fr)] gap-5 md:grid-cols-2">
+            <Fold title="More numbers" hint="Engine decisions, events per day, stations and SMS">
+              <div className="grid gap-5">
+                <div className="grid grid-cols-2 gap-3">
+                  <Stat icon={<Svg>{Icon.antenna}</Svg>} accent={pulse.stations.offline ? "orange" : "mint"} value={pulse.stations.offline} label="Stations offline" hint={pulse.stations.offline ? "Coverage gaps on the map" : "Full coverage"} />
+                  {seeDeliveries ? (
+                    <Stat icon={<Svg>{Icon.check}</Svg>} accent="forest" value={`${pulse.deliveries7d.confirmed}/${pulse.deliveries7d.total}`} label="Alerts confirmed" hint="Replies OK, last 7 days" />
+                  ) : (
+                    <Stat icon={<Svg>{Icon.people}</Svg>} accent="forest" value={pulse.reportsToday} label="Reports today" hint="Web, SMS, USSD and relays" />
+                  )}
+                </div>
+                <div className="grid grid-cols-[minmax(0,1fr)] gap-5 md:grid-cols-2">
               <Panel kicker="Last 7 days" title="What the engine decided">
                 <StackBar
                   parts={[
@@ -167,9 +183,11 @@ export default async function PortalHome({ searchParams }: { searchParams: Promi
                 <Histogram series={pulse.eventsWeek} unit="events" label="Public events per day, last 7 days" />
               </Panel>
             </div>
+              </div>
+            </Fold>
           </div>
 
-          <div className="mx-auto mt-10 grid max-w-[1080px] grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
+          <div className="mx-auto mt-10 grid max-w-[1080px] grid-cols-[minmax(0,1fr)] gap-5">
             <div className="grid min-w-0 content-start gap-4">
               <h2 className="font-display text-[1.6rem] text-charcoal">Your sections</h2>
               {denied && DENIED[denied] && (
@@ -187,7 +205,7 @@ export default async function PortalHome({ searchParams }: { searchParams: Promi
                   Your roles do not open any portal section yet. Seismoscope readings and the responder view are coming next.
                 </p>
               )}
-              <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {cards.map((c) => (
                   <Link
                     key={c.href + c.title}
@@ -202,7 +220,7 @@ export default async function PortalHome({ searchParams }: { searchParams: Promi
                       </span>
                       <span className="font-display text-[1.3rem] leading-tight text-charcoal">{c.title}</span>
                     </span>
-                    <span className="mt-2 flex-1 text-[0.93rem] leading-relaxed text-slate">{c.text}</span>
+                    <span className="mt-2 flex-1 text-[0.9rem] leading-snug text-slate">{c.text}</span>
                     <span className="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-indigo">
                       Open
                       <svg viewBox="0 0 20 20" className="size-4 transition-transform group-hover:translate-x-0.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -213,9 +231,9 @@ export default async function PortalHome({ searchParams }: { searchParams: Promi
                 ))}
               </div>
             </div>
-
-            <aside className="grid content-start gap-4">
-              <div className="relative overflow-hidden rounded-[1.5rem] border border-mist/60 bg-white p-6 shadow-[0_14px_40px_-30px_rgb(34_42_94/0.6)]">
+            <Fold title="Your account" hint="Your organisation, your roles, and your password">
+              <div className="grid gap-4 md:grid-cols-2">
+              <div className="relative overflow-hidden rounded-[1.25rem] bg-paper p-5">
                 <span aria-hidden="true" className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-indigo via-navy to-mint" />
                 <p className="text-[0.75rem] font-bold uppercase tracking-[0.08em] text-slate">Your organisation</p>
                 {member.org ? (
@@ -254,7 +272,7 @@ export default async function PortalHome({ searchParams }: { searchParams: Promi
                   ))}
                 </ul>
               </div>
-              <details className="group rounded-[1.5rem] border border-mist/60 bg-white shadow-[0_14px_40px_-30px_rgb(34_42_94/0.6)] p-6">
+              <details className="group rounded-[1.25rem] bg-paper p-5 self-start">
                 <summary className="cursor-pointer list-none font-bold text-charcoal">
                   Change password <span className="text-[0.85rem] font-normal text-slate">(do this after your first sign-in)</span>
                 </summary>
@@ -262,7 +280,10 @@ export default async function PortalHome({ searchParams }: { searchParams: Promi
                   <ChangePasswordForm />
                 </div>
               </details>
-            </aside>
+              </div>
+            </Fold>
+
+
           </div>
         </section>
       </main>

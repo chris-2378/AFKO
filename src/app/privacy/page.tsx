@@ -21,7 +21,7 @@ const EN: LegalSection[] = [
         <p>
           AFKO is a monitoring platform for Mount Cameroon (Fako). It combines readings from seismic stations and seismoscopes with reports from people
           living around the mountain, so that partner organisations can check events and warn communities faster. AFKO is run by the AFKO project team in
-          Buea, South West Region, Cameroon, with partner organisations such as MINAT, IRGM, MINSANTE and the Department of National Meteorology.
+          Buea, South West Region, Cameroon, with partner organisations such as MINAT, the Regional Delegation of Scientific Research and Innovation (South West), IRGM and the University of Buea.
         </p>
         <p>This policy explains what we collect, why, who can see it and the choices you have. Contact us at {mail} with any question.</p>
       </>
@@ -210,8 +210,8 @@ const FR: LegalSection[] = [
         <p>
           AFKO est une plateforme de surveillance du mont Cameroun (Fako). Elle combine les relevés des stations sismiques et des sismoscopes avec les
           signalements des habitants, afin que les organisations partenaires vérifient les événements et préviennent la population plus vite. AFKO est
-          gérée par l&apos;équipe du projet AFKO à Buea, région du Sud-Ouest, Cameroun, avec des partenaires tels que le MINAT, l&apos;IRGM, le MINSANTE et
-          la Direction de la météorologie nationale.
+          gérée par l&apos;équipe du projet AFKO à Buea, région du Sud-Ouest, Cameroun, avec des partenaires tels que le MINAT, la Délégation régionale de la Recherche scientifique et de l&apos;Innovation (Sud-Ouest),
+          l&apos;IRGM et l&apos;Université de Buea.
         </p>
         <p>Cette politique explique ce que nous collectons, pourquoi, qui peut le voir et vos choix. Pour toute question : {mail}.</p>
       </>

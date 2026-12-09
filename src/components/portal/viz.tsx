@@ -266,3 +266,22 @@ export function Svg({ children }: { children: ReactNode }) {
     </svg>
   );
 }
+
+/** A section that starts folded, so pages stay short and clear for a newcomer. */
+export function Fold({ title, count, hint, open, children }: { title: string; count?: number; hint?: string; open?: boolean; children: ReactNode }) {
+  return (
+    <details open={open} className="group rounded-[1.5rem] border border-mist/60 bg-white shadow-[0_14px_40px_-30px_rgb(34_42_94/0.6)]">
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-4 md:px-6">
+        <span className="min-w-0">
+          <span className="font-display text-[1.3rem] text-charcoal">
+            {title}
+            {count != null && <span className="ml-2 align-middle font-sans text-[0.85rem] font-semibold text-slate">{count}</span>}
+          </span>
+          {hint && <span className="block text-[0.86rem] text-slate">{hint}</span>}
+        </span>
+        <span aria-hidden="true" className="text-2xl text-slate transition-transform group-open:rotate-45">+</span>
+      </summary>
+      <div className="border-t border-mist/60 px-5 pb-5 pt-4 md:px-6">{children}</div>
+    </details>
+  );
+}

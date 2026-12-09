@@ -1,6 +1,8 @@
 "use client";
 
+import { Ago } from "@/components/app/ago";
 import { useMemo, useState, type ReactNode } from "react";
+import { AskNdemi } from "@/components/ai/ndemi-chat";
 import { AlertBadge } from "@/components/app/alert-status";
 import { Confidence } from "@/components/app/confidence";
 import { LabelBadge } from "@/components/app/rumour-label";
@@ -62,8 +64,9 @@ export function NewsExplorer({ posts, findings, quarters, orgFindings }: Props) 
                     </div>
                     <p className="mt-2 text-[0.95rem] leading-relaxed text-charcoal">{p.body}</p>
                     <p className="mt-2 text-[0.82rem] text-slate">
-                      Checked by <strong className="text-charcoal">{p.org.shortName}</strong> <VerifiedMark verified={p.org.verified} /> · {agoFrom(p.publishedAt)}
+                      Checked by <strong className="text-charcoal">{p.org.shortName}</strong> <VerifiedMark verified={p.org.verified} /> · <Ago iso={p.publishedAt} />
                     </p>
+                    <AskNdemi className="mt-3" question="Explain this rumour check simply." context={`Rumour: "${p.rumour ?? p.title}". Verdict: ${p.label ?? "none"}. Checked by ${p.org.shortName}: ${p.body}`} />
                   </li>
                 ))}
               </ul>
@@ -91,7 +94,7 @@ export function NewsExplorer({ posts, findings, quarters, orgFindings }: Props) 
                   <div className="min-w-0">
                     <h3 className="font-display text-[1.35rem] leading-tight text-charcoal">{e.area ?? "Fako"}</h3>
                     <p className="mt-1 text-[0.9rem] text-slate">
-                      {agoFrom(e.tStart)} · {e.status} · {e.maxMmi != null ? `${intensityWord(e.maxMmi)} shaking` : "not felt"} · {e.reports}{" "}
+                      <Ago iso={e.tStart} /> · {e.status} · {e.maxMmi != null ? `${intensityWord(e.maxMmi)} shaking` : "not felt"} · {e.reports}{" "}
                       {e.reports === 1 ? "report" : "reports"}
                     </p>
                     {e.official && (
@@ -103,6 +106,11 @@ export function NewsExplorer({ posts, findings, quarters, orgFindings }: Props) 
                   <Confidence value={e.confidence} />
                 </div>
                 <VerdictList verdicts={e.verdicts} />
+                <AskNdemi
+                  className="mt-4"
+                  question="Explain this event and its confidence score simply."
+                  context={`Event near ${e.area ?? "Fako"}, ${agoFrom(e.tStart)}. Status: ${e.status}. Strongest shaking: ${e.maxMmi != null ? `${intensityWord(e.maxMmi)} (MMI ${e.maxMmi})` : "not felt"}. Reports: ${e.reports}. Confidence: ${e.confidence.toFixed(2)}.${e.official ? ` Official level ${e.official.level}, approved by ${e.official.org}.` : ""} Verdicts: ${e.verdicts.map((v) => `${v.org.shortName}: ${v.verdict}. ${v.summary}`).join(" | ") || "none yet"}`}
+                />
               </article>
             ))}
           </div>
@@ -132,10 +140,11 @@ export function NewsExplorer({ posts, findings, quarters, orgFindings }: Props) 
             {shownNews.map((p) => (
               <li key={p.id} lang={p.lang} className="flex flex-col rounded-[1.5rem] border border-mist/70 bg-white p-5 md:p-6">
                 <p className="text-[0.82rem] text-slate">
-                  <strong className="text-charcoal">{p.org.shortName}</strong> <VerifiedMark verified={p.org.verified} /> · {p.category} · {agoFrom(p.publishedAt)}
+                  <strong className="text-charcoal">{p.org.shortName}</strong> <VerifiedMark verified={p.org.verified} /> · {p.category} · <Ago iso={p.publishedAt} />
                 </p>
                 <h3 className="mt-2 text-[1.12rem] font-bold leading-snug text-charcoal">{p.title}</h3>
                 <p className="mt-2 whitespace-pre-line text-[0.95rem] leading-relaxed text-charcoal">{p.body}</p>
+                <AskNdemi className="mt-4 self-start" question="Explain this news to me simply. What does it mean for me?" context={`News from ${p.org.shortName} (${p.category}): ${p.title}. ${p.body}`} />
               </li>
             ))}
           </ul>

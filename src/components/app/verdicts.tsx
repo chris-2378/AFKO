@@ -1,5 +1,5 @@
 import type { PublicVerdict } from "@/lib/data/content";
-import { agoFrom } from "@/lib/reports";
+import { Ago } from "./ago";
 
 const TONE: Record<string, string> = {
   Confirmed: "bg-charcoal text-white",
@@ -34,7 +34,7 @@ export function VerdictList({ verdicts, tone = "light" }: { verdicts: PublicVerd
             <span className={`rounded-full px-2.5 py-0.5 text-[0.8rem] font-bold ${TONE[v.verdict] ?? "bg-mist/50"}`}>{v.verdict}</span>
           </div>
           <p className="mt-2 text-[0.92rem] leading-relaxed text-charcoal">{v.summary}</p>
-          <p className="mt-1 text-[0.78rem] text-slate">Published {agoFrom(v.publishedAt)}</p>
+          <p className="mt-1 text-[0.78rem] text-slate">Published <Ago iso={v.publishedAt} /></p>
         </li>
       ))}
     </ul>

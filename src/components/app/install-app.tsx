@@ -3,6 +3,7 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { LogoMark } from "@/components/logo";
 import { useCopy } from "@/lib/i18n/client";
+import { JUST_INSTALLED } from "./app-alerts-prompt";
 
 /**
  * "Install AFKO" button (FR-OFF-01). Android / Chrome / Edge: opens the system
@@ -37,6 +38,8 @@ export function InstallApp() {
     const onInstalled = () => {
       setPrompt(null);
       setHidden(true);
+      sessionStorage.setItem(JUST_INSTALLED, "1");
+      window.dispatchEvent(new Event("afko-installed")); // next: offer alerts on this phone
     };
     window.addEventListener("beforeinstallprompt", onPrompt);
     window.addEventListener("appinstalled", onInstalled);
@@ -53,7 +56,11 @@ export function InstallApp() {
     await prompt.prompt();
     const { outcome } = await prompt.userChoice;
     setPrompt(null);
-    if (outcome === "accepted") setHidden(true);
+    if (outcome === "accepted") {
+      setHidden(true);
+      sessionStorage.setItem(JUST_INSTALLED, "1");
+      window.dispatchEvent(new Event("afko-installed"));
+    }
   };
   const notNow = () => {
     localStorage.setItem(DISMISS_KEY, String(Date.now()));

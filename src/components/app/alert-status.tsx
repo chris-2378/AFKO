@@ -1,5 +1,6 @@
 "use client";
 
+import { AskNdemi } from "@/components/ai/ndemi-chat";
 import { useLang } from "@/lib/i18n/client";
 import { alertMessageWord, levelWord } from "@/lib/i18n/words";
 import { timeAgo } from "@/lib/reports";
@@ -67,6 +68,11 @@ export function AlertStatus({
               ? "Les alertes sont émises uniquement par une organisation autorisée."
               : "Alerts are issued only by an authorised organisation."}
         </p>
+        <AskNdemi
+          className="mt-3"
+          question={fr ? "Explique-moi cette situation simplement. Que dois-je faire ?" : "Explain this status to me simply. What should I do?"}
+          context={`Current status: ${alert.level === "red" ? "Danger" : alert.level === "yellow" ? "Watch" : "Normal"}. Message: ${alert.message}. Areas: ${alert.areas.join(", ") || "none"}. Approved by: ${alert.approvedBy || "nobody (no alert)"}. Updated ${alert.updatedMinutesAgo} minutes ago.`}
+        />
       </div>
     </section>
   );

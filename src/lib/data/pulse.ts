@@ -93,6 +93,7 @@ export function actionGroup(action: string) {
   if (action.startsWith("organisation") || action.startsWith("settings")) return "Organisations and settings";
   if (action.startsWith("verdict") || action.startsWith("post") || action.startsWith("rumour") || action.startsWith("news")) return "Verdicts and news";
   if (action.startsWith("sensor") || action.startsWith("seismoscope") || action.startsWith("relay")) return "Sensors and relay";
+  if (action.startsWith("simulation")) return "Sensors and relay";
   return "Other";
 }
 

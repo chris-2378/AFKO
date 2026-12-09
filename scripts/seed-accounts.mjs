@@ -22,10 +22,11 @@ const db = createClient(env.NEXT_PUBLIC_SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_
 const reset = process.argv.includes("--reset");
 
 const ORGS = [
-  { key: "afko", name: "AFKO Operations", short_name: "AFKO", verified: true, can_view_combined: true, can_approve_alerts: false, can_publish_news: true },
-  { key: "minat", name: "Ministry of Territorial Administration, Civil Protection (demo account)", short_name: "MINAT (demo)", verified: true, can_view_combined: true, can_approve_alerts: true, can_publish_news: true },
-  { key: "irgm", name: "Institute for Geological and Mining Research (demo account)", short_name: "IRGM (demo)", verified: true, can_view_combined: true, can_approve_alerts: false, can_publish_news: true },
-  { key: "ub", name: "University of Buea (demo account)", short_name: "UB (demo)", verified: false, can_view_combined: true, can_approve_alerts: false, can_publish_news: true },
+  { key: "afko", name: "AFKO Operations", short_name: "AFKO", kind: "other", verified: true, can_view_combined: true, can_approve_alerts: false, can_publish_news: true },
+  { key: "minat", name: "Ministry of Territorial Administration, Civil Protection (demo account)", short_name: "MINAT (demo)", kind: "ministry", verified: true, can_view_combined: true, can_approve_alerts: true, can_publish_news: true },
+  { key: "regional", name: "Regional Delegation of Scientific Research and Innovation, South West (demo account)", short_name: "SW Delegation (demo)", kind: "research", verified: true, can_view_combined: true, can_approve_alerts: false, can_publish_news: true },
+  { key: "irgm", name: "Institute for Geological and Mining Research (demo account)", short_name: "IRGM (demo)", kind: "research", verified: true, can_view_combined: true, can_approve_alerts: false, can_publish_news: true },
+  { key: "ub", name: "University of Buea (demo account)", short_name: "UB (demo)", kind: "university", verified: false, can_view_combined: true, can_approve_alerts: false, can_publish_news: true },
 ];
 
 const USERS = [

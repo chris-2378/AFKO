@@ -365,6 +365,23 @@ export function CreateOrganisationForm() {
             <input name="shortName" required maxLength={24} className="field-input !pl-4" />
           </Field>
         </div>
+        <div className="grid gap-3 sm:grid-cols-[12rem_1fr]">
+          <Field label="Type">
+            <select name="kind" defaultValue="other" className="field-input !pl-4">
+              <option value="ministry">Ministry or civil protection</option>
+              <option value="research">Research institute</option>
+              <option value="university">University</option>
+              <option value="hospital">Hospital or health</option>
+              <option value="school">School</option>
+              <option value="ngo">NGO or Red Cross</option>
+              <option value="council">Council</option>
+              <option value="other">Other</option>
+            </select>
+          </Field>
+          <Field label="What they do (optional)" hint="One line. Helps Ndemi make simulation data that fits them.">
+            <input name="about" maxLength={300} className="field-input !pl-4" />
+          </Field>
+        </div>
         <fieldset>
           <legend className="mb-1.5 text-[0.85rem] font-semibold text-charcoal">Allowed to</legend>
           <div className="flex flex-wrap gap-2">

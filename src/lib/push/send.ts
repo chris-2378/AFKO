@@ -15,7 +15,8 @@ const TITLE = {
 
 /**
  * FR-ALR-04: sends an approved alert (or its end) as a phone notification to every
- * browser subscribed to one of the quarters. Works with the AFKO page closed, as long
+ * browser subscribed to one of the quarters, and to every phone following all of Fako
+ * (the installed app's default). Works with the AFKO page closed, as long
  * as the phone has some data. Dead subscriptions (404/410) are removed.
  * Returns one result per subscription, recorded as push deliveries.
  */
@@ -26,12 +27,17 @@ export async function pushAlert(
   level: Level,
   body: { en: string; fr: string },
 ): Promise<{ id: string; ok: boolean; error?: string }[]> {
-  if (!pushConfigured() || !quarterIds.length) return [];
+  if (!pushConfigured()) return [];
   webpush.setVapidDetails(process.env.VAPID_SUBJECT || "https://afko-rouge.vercel.app", process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY!, process.env.VAPID_PRIVATE_KEY!);
   const db = supabaseAdmin();
-  const { data: subs } = await db.from("push_subscriptions").select("id,endpoint,p256dh,auth,lang").in("quarter_id", quarterIds);
+  const cols = "id,endpoint,p256dh,auth,lang";
+  const [{ data: byQuarter }, { data: allFako }] = await Promise.all([
+    quarterIds.length ? db.from("push_subscriptions").select(cols).in("quarter_id", quarterIds) : Promise.resolve({ data: [] as { id: string; endpoint: string; p256dh: string; auth: string; lang: string }[] }),
+    db.from("push_subscriptions").select(cols).is("quarter_id", null),
+  ]);
+  const subs = [...(byQuarter ?? []), ...(allFako ?? [])];
   // one notification per browser, even if it follows several of the quarters
-  const byEndpoint = new Map((subs ?? []).map((s) => [s.endpoint, s]));
+  const byEndpoint = new Map(subs.map((s) => [s.endpoint, s]));
   const results = await Promise.all(
     [...byEndpoint.values()].map(async (s) => {
       const lang = s.lang === "fr" ? "fr" : "en";

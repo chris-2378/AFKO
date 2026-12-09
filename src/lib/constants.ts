@@ -107,6 +107,14 @@ export const PARTNERS = [
       "Oversees territorial administration and civil protection in Cameroon, and coordinates the official response when an alert is raised.",
   },
   {
+    short: "Regional Delegation",
+    name: "Regional Delegation of Scientific Research and Innovation, South West",
+    logo: { src: "/images/partners/minresi-sw.png", width: 240, height: 240 },
+    url: "https://minresi.cm",
+    description:
+      "Represents the Ministry of Scientific Research and Innovation in the South West Region and supports research on Mount Cameroon and the communities around it.",
+  },
+  {
     short: "IRGM",
     name: "Institute for Geological and Mining Research",
     logo: { src: "/images/partners/irgm.png", width: 176, height: 192 },
@@ -115,20 +123,12 @@ export const PARTNERS = [
       "Runs geological and volcanic research in Cameroon. Its Buea station (ARGV) monitors seismic and volcanic activity on Mount Cameroon.",
   },
   {
-    short: "MINSANTE",
-    name: "Ministry of Public Health",
-    logo: { src: "/images/partners/minsante.png", width: 72, height: 94 },
-    url: "https://www.minsante.cm",
+    short: "UB",
+    name: "University of Buea",
+    logo: { src: "/images/partners/ub.png", width: 240, height: 240 },
+    url: "https://www.ubuea.cm",
     description:
-      "Prepares health facilities and shares health and safety guidance with communities before, during and after an event.",
-  },
-  {
-    short: "DMN",
-    name: "Department of National Meteorology",
-    logo: { src: "/images/partners/dmn.png", width: 320, height: 319 },
-    url: "http://www.meteo-cameroon.net",
-    description:
-      "Provides weather and climate information, such as rain and wind, which affects ash fall, landslides and rockfall around Fako.",
+      "Its geology department studies Mount Cameroon and looks after the community seismoscopes in schools around Buea, whose readings reach the shared map.",
   },
 ] as const;
 

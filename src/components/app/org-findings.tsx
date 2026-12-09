@@ -1,6 +1,7 @@
 import { VerifiedMark } from "@/components/app/verdicts";
+import { Ago } from "./ago";
 import { PUBLIC_CHARTS, type ChartData, type OrgCard, type PublicChartId } from "@/lib/data/content";
-import { agoFrom, intensityWord } from "@/lib/reports";
+import { intensityWord } from "@/lib/reports";
 
 /**
  * FR-PUB-03: one findings card per organisation (name, logo, verified badge, the
@@ -39,7 +40,7 @@ export function OrgFindings({ orgs, charts, lang = "en" }: { orgs: OrgCard[]; ch
                 {o.verdicts.map((v) => (
                   <li key={v.eventId} className="text-[0.88rem]">
                     <span className="font-semibold text-charcoal">{v.verdict}</span>
-                    <span className="text-slate"> · {v.area ?? "Fako"} · {agoFrom(v.tStart, lang)}</span>
+                    <span className="text-slate"> · {v.area ?? "Fako"} · <Ago iso={v.tStart} lang={lang} /></span>
                     {v.summary && <p className="text-[0.84rem] leading-relaxed text-charcoal/80">{v.summary}</p>}
                   </li>
                 ))}

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Navbar } from "@/components/navbar";
 import { SettingsForm } from "@/components/portal/content-forms";
 import { CreateOrganisationForm, OrgSwitch } from "@/components/portal/forms";
@@ -10,7 +11,7 @@ import { agoFrom } from "@/lib/reports";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { supabaseSession } from "@/lib/supabase/session";
 import { actionGroup, getAdminPulse } from "@/lib/data/pulse";
-import { GlowPanel, Histogram, Icon, Panel, RankBars, Ring, Stat, Svg } from "@/components/portal/viz";
+import { Fold, GlowPanel, Histogram, Icon, Panel, RankBars, Ring, Stat, Svg } from "@/components/portal/viz";
 
 export const metadata: Metadata = { title: "Organisations · AFKO portal", robots: { index: false, follow: false } };
 
@@ -23,6 +24,9 @@ const ACTION_LABEL: Record<string, string> = {
   "alert.approved": "Approved alert",
   "alert.held": "Held alert",
   "alert.ended": "Ended alert",
+  "alert.raised": "Raised alert (confirmed by a reliable body)",
+  "simulation.run": "Ran a simulation (test data only)",
+  "simulation.drone_flight": "Simulated a drone flight (test data only)",
   "member.created": "Added member",
   "member.roles_changed": "Changed roles",
   "member.removed": "Removed member",
@@ -97,7 +101,60 @@ export default async function AdminPage() {
         <PortalHeader member={member} current="admin" title="Organisations" intro="Who can use AFKO, what each organisation may do, and a record of every sign-in and decision." />
         <section className="bg-paper px-5 pb-24 pt-8 md:pt-10">
           <div className="mx-auto grid max-w-[1080px] grid-cols-[minmax(0,1fr)] gap-5">
-            {/* Platform at a glance */}
+            {/* Organisations */}
+            <div className="flex items-end justify-between gap-3">
+              <div>
+                <h2 className="font-display text-[1.7rem] text-charcoal">Organisations</h2>
+                <p className="mt-1 text-[0.9rem] text-slate">Switch a permission on or off; it applies at once and is logged.</p>
+              </div>
+            </div>
+            <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
+              <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-4 md:grid-cols-2">
+                {(orgs ?? []).map((o) => (
+                  <article
+                    key={o.id}
+                    className={`relative min-w-0 overflow-hidden rounded-[1.5rem] border bg-white p-5 shadow-[0_14px_40px_-30px_rgb(34_42_94/0.6)] ${o.suspended ? "border-error/40" : "border-mist/60"}`}
+                  >
+                    <span aria-hidden="true" className={`absolute inset-x-0 top-0 h-1 ${o.suspended ? "bg-error" : o.verified ? "bg-mint" : "bg-mist"}`} />
+                    <div className="flex items-start gap-3">
+                      <span aria-hidden="true" className="grid size-11 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-indigo to-navy text-[0.8rem] font-bold text-mint">
+                        {o.short_name.replace(/\(.*\)/, "").trim().slice(0, 4).toUpperCase()}
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <p className="font-semibold text-charcoal">
+                          {o.short_name}
+                          {o.suspended && <span className="ml-2 rounded-full bg-error/10 px-2 py-0.5 text-[0.72rem] font-semibold text-error">Suspended</span>}
+                        </p>
+                        <p className="truncate text-[0.82rem] text-slate">{o.name}</p>
+                      </div>
+                      <span className="shrink-0 rounded-full bg-paper px-2.5 py-1 text-[0.78rem] font-semibold text-charcoal tabular-nums">
+                        {count.get(o.id) ?? 0} {count.get(o.id) === 1 ? "member" : "members"}
+                      </span>
+                    </div>
+                    <div className="mt-4 flex flex-wrap gap-2">
+                      {ORG_PERMS.map((p) => (
+                        <OrgSwitch key={p.field} orgId={o.id} field={p.field} label={p.label} value={Boolean(o[p.field])} />
+                      ))}
+                      {o.id !== member.org?.id && <OrgSwitch orgId={o.id} field="suspended" label="Suspended" value={o.suspended} danger />}
+                    </div>
+                    {o.short_name !== "AFKO" && !o.suspended && (
+                      <Link href={`/portal/simulation?org=${o.id}`} className="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-indigo underline underline-offset-2">
+                        Simulate data for {o.short_name}
+                      </Link>
+                    )}
+                  </article>
+                ))}
+              </div>
+              <aside className="lg:self-start">
+                <Panel kicker="Super admin" title="New organisation" accent="mint">
+                  <p className="-mt-2 mb-4 text-[0.88rem] text-slate">The first admin can receive an email invitation to confirm their address and set a password.</p>
+                  <CreateOrganisationForm />
+                </Panel>
+              </aside>
+            </div>
+
+            <Fold title="Platform numbers" hint="Members, phones with alerts on, portal activity">
+              <div className="grid gap-5">
             <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
               <GlowPanel>
                 <p className="text-[0.72rem] font-bold uppercase tracking-[0.12em] text-mint">Platform at a glance</p>
@@ -134,59 +191,14 @@ export default async function AdminPage() {
               </Panel>
             </div>
 
-            {/* Organisations */}
-            <div className="mt-6 flex items-end justify-between gap-3">
-              <div>
-                <h2 className="font-display text-[1.7rem] text-charcoal">Organisations</h2>
-                <p className="mt-1 text-[0.9rem] text-slate">Switch a permission on or off; it applies at once and is logged.</p>
               </div>
-            </div>
-            <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
-              <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-4 md:grid-cols-2">
-                {(orgs ?? []).map((o) => (
-                  <article
-                    key={o.id}
-                    className={`relative min-w-0 overflow-hidden rounded-[1.5rem] border bg-white p-5 shadow-[0_14px_40px_-30px_rgb(34_42_94/0.6)] ${o.suspended ? "border-error/40" : "border-mist/60"}`}
-                  >
-                    <span aria-hidden="true" className={`absolute inset-x-0 top-0 h-1 ${o.suspended ? "bg-error" : o.verified ? "bg-mint" : "bg-mist"}`} />
-                    <div className="flex items-start gap-3">
-                      <span aria-hidden="true" className="grid size-11 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-indigo to-navy text-[0.8rem] font-bold text-mint">
-                        {o.short_name.replace(/\(.*\)/, "").trim().slice(0, 4).toUpperCase()}
-                      </span>
-                      <div className="min-w-0 flex-1">
-                        <p className="font-semibold text-charcoal">
-                          {o.short_name}
-                          {o.suspended && <span className="ml-2 rounded-full bg-error/10 px-2 py-0.5 text-[0.72rem] font-semibold text-error">Suspended</span>}
-                        </p>
-                        <p className="truncate text-[0.82rem] text-slate">{o.name}</p>
-                      </div>
-                      <span className="shrink-0 rounded-full bg-paper px-2.5 py-1 text-[0.78rem] font-semibold text-charcoal tabular-nums">
-                        {count.get(o.id) ?? 0} {count.get(o.id) === 1 ? "member" : "members"}
-                      </span>
-                    </div>
-                    <div className="mt-4 flex flex-wrap gap-2">
-                      {ORG_PERMS.map((p) => (
-                        <OrgSwitch key={p.field} orgId={o.id} field={p.field} label={p.label} value={Boolean(o[p.field])} />
-                      ))}
-                      {o.id !== member.org?.id && <OrgSwitch orgId={o.id} field="suspended" label="Suspended" value={o.suspended} danger />}
-                    </div>
-                  </article>
-                ))}
-              </div>
-              <aside className="lg:self-start">
-                <Panel kicker="Super admin" title="New organisation" accent="mint">
-                  <p className="-mt-2 mb-4 text-[0.88rem] text-slate">The first admin can receive an email invitation to confirm their address and set a password.</p>
-                  <CreateOrganisationForm />
-                </Panel>
-              </aside>
-            </div>
+            </Fold>
 
-            <Panel kicker="Fusion engine" title="System settings" accent="orange" className="mt-6">
-              <p className="-mt-2 mb-4 text-[0.9rem] text-slate">Fusion values and the monitored area. Every change is recorded in the audit log.</p>
+            <Fold title="System settings" hint="Fusion engine values and the monitored area. For experts; every change is logged.">
               <SettingsForm values={settingValues} />
-            </Panel>
+            </Fold>
 
-            <Panel kicker="Latest 60 entries" title="Audit log" className="mt-6" aside={<span className="text-[0.78rem] text-slate">Cannot be edited or deleted</span>}>
+            <Fold title="Audit log" count={(log ?? []).length} hint="Every sign-in and decision. Cannot be edited or deleted.">
               <ul className="-mx-2 max-h-[560px] divide-y divide-mist/50 overflow-y-auto px-2">
                 {(log ?? []).map((e) => {
                   const d = e.details as Record<string, unknown>;
@@ -210,7 +222,7 @@ export default async function AdminPage() {
                   );
                 })}
               </ul>
-            </Panel>
+            </Fold>
           </div>
         </section>
       </main>

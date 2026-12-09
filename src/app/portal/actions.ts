@@ -150,6 +150,46 @@ export async function decideAlert(_: FormState, fd: FormData): Promise<FormState
   redirect(`/portal/alerts?done=${decision}`);
 }
 
+/**
+ * An approver raises an alert directly, once a reliable body has confirmed the danger
+ * (for example IRGM's station network or a field team). It is approved at once and goes
+ * out like any approved alert: public status, phone notifications to every phone with
+ * alerts on, SMS to subscribers and relays. Named and logged like every decision.
+ */
+export async function raiseAlert(_: FormState, fd: FormData): Promise<FormState> {
+  const r = await memberFor("decide_alerts");
+  if ("error" in r) return r;
+  const m = r.member;
+  const level = str(fd, "level", 10);
+  if (level !== "yellow" && level !== "red") return { error: "Choose Watch or Danger." };
+  const { QUARTERS } = await import("@/lib/map/quarters");
+  const picked = fd.getAll("areas").map(String);
+  const areas = picked.includes("all") ? QUARTERS.map((q) => q.name) : QUARTERS.filter((q) => picked.includes(q.id)).map((q) => q.name);
+  if (!areas.length) return { error: "Choose at least one area, or all of Fako." };
+  const message = str(fd, "message", 300);
+  if (message.length < 10) return { error: "Write the message people will read (at least a few words)." };
+  const source = str(fd, "source", 200);
+  if (source.length < 3) return { error: "Say who confirmed the danger." };
+  if (fd.get("confirm") !== "yes") return { error: "Tick the box to confirm a reliable body verified this." };
+  if (!m.org && !m.isSuperAdmin) return { error: "You are not in an organisation." };
+
+  const session = await supabaseSession();
+  const { error: supersedeError } = await session.from("alerts").update({ status: "superseded" }).eq("status", "approved");
+  if (supersedeError) return { error: `Could not replace the current alert: ${supersedeError.message}` };
+  const now = new Date().toISOString();
+  const { data: row, error } = await supabaseAdmin()
+    .from("alerts")
+    .insert({ level, status: "approved", message, areas, proposed_at: now, decided_at: now, decided_by: m.id, decided_by_label: m.fullName, decided_by_org: m.org?.id ?? null })
+    .select("id")
+    .single();
+  if (error || !row) return { error: `Could not save: ${error?.message ?? "no row"}` };
+  await audit(m, "alert.raised", { type: "alert", id: row.id }, { level, areas: areas.length, confirmed_by: source });
+  revalidatePath("/cases");
+  revalidatePath("/news");
+  after(() => deliverAlert(row.id, "alert").catch((e) => console.error("[alert raised]", (e as Error).message)));
+  redirect("/portal/alerts?done=raised");
+}
+
 // ---------------------------------------------------------------- members (FR-ORG-11, FR-SA-02)
 
 async function inviteAccount(orgId: string, email: string, fullName: string, roles: Role[]) {
@@ -651,13 +691,16 @@ export async function createOrganisation(_: FormState, fd: FormData): Promise<Fo
   if (adminEmail && adminName.length < 2) return { error: "Enter the first admin's name." };
 
   const row = Object.fromEntries(PERMS.filter((p) => p !== "suspended").map((p) => [p, fd.get(p) === "on"]));
+  const KINDS = ["ministry", "research", "university", "hospital", "school", "ngo", "council", "other"];
+  const kind = KINDS.includes(str(fd, "kind", 20)) ? str(fd, "kind", 20) : "other";
+  const about = str(fd, "about", 300) || null;
   const { data, error } = await (await supabaseSession())
     .from("organisations")
-    .insert({ name, short_name: shortName, ...row })
+    .insert({ name, short_name: shortName, kind, about, ...row })
     .select("id")
     .single();
   if (error) return { error: /duplicate|unique/i.test(error.message) ? "An organisation with this name already exists." : error.message };
-  await audit(r.member, "organisation.created", { type: "organisation", id: data.id }, { name, ...row });
+  await audit(r.member, "organisation.created", { type: "organisation", id: data.id }, { name, kind, ...row });
 
   if (adminEmail) {
     const res = await inviteAccount(data.id, adminEmail, adminName, ["org_admin"]);

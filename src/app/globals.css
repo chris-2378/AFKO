@@ -293,3 +293,8 @@ body {
   mask-image: linear-gradient(to bottom, black, transparent 85%);
 }
 .glow-panel > * { position: relative; }
+
+/* "Explain with Ndemi" buttons show only when the assistant is switched on */
+html:not([data-ndemi="on"]) .ndemi-explain {
+  display: none;
+}

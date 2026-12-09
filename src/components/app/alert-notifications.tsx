@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useLang } from "@/lib/i18n/client";
 import { QUARTERS } from "@/lib/map/quarters";
+import { PUSH_STORE, currentAlerts, pushSupported, subscribeAlerts } from "@/lib/push/client";
 
 /**
  * FR-ALR-04: "Get alerts on this phone". Subscribes the browser to Web Push for
@@ -10,9 +11,6 @@ import { QUARTERS } from "@/lib/map/quarters";
  * when AFKO is closed. No account or phone number. Phones without data get the
  * same alert by SMS (send AFKO JOIN <quarter> to the AFKO number) instead.
  */
-const KEY = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
-const STORE = "afko-push-quarter";
-
 type State =
   | { kind: "checking" }
   | { kind: "unsupported"; why: string }
@@ -21,14 +19,9 @@ type State =
   | { kind: "on"; quarter: string }
   | { kind: "error"; message: string };
 
-function keyBytes(base64: string) {
-  const s = (base64 + "=".repeat((4 - (base64.length % 4)) % 4)).replace(/-/g, "+").replace(/_/g, "/");
-  return Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
-}
-
 export function AlertNotifications() {
   const [state, setState] = useState<State>({ kind: "checking" });
-  const [quarter, setQuarter] = useState(QUARTERS[0].id);
+  const [quarter, setQuarter] = useState("all");
   const [last, setLast] = useState<{ title: string; body: string; receivedAt: string } | null>(null);
 
   useEffect(() => {
@@ -39,13 +32,11 @@ export function AlertNotifications() {
         const res = await caches.match("/__afko/last-alert");
         if (res && !cancelled) setLast(await res.json());
       } catch {}
-      if (!KEY || !("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window))
+      if (!pushSupported())
         return !cancelled && setState({ kind: "unsupported", why: document.documentElement.lang === "fr" ? "Ce navigateur ne peut pas afficher les notifications AFKO. Utilisez les alertes par SMS." : "This browser cannot show AFKO notifications. Use SMS alerts instead." });
-      const reg = await navigator.serviceWorker.getRegistration();
-      const sub = await reg?.pushManager.getSubscription();
-      const saved = localStorage.getItem(STORE);
+      const saved = await currentAlerts();
       if (cancelled) return;
-      if (sub && saved) {
+      if (saved) {
         setQuarter(saved);
         setState({ kind: "on", quarter: saved });
       } else setState({ kind: "off" });
@@ -57,22 +48,8 @@ export function AlertNotifications() {
 
   const turnOn = async () => {
     setState({ kind: "working" });
-    try {
-      if ((await Notification.requestPermission()) !== "granted")
-        return setState({ kind: "error", message: document.documentElement.lang === "fr" ? "Les notifications sont bloquées. Autorisez-les dans les réglages du navigateur, ou utilisez les alertes par SMS." : "Notifications are blocked. Allow them in the browser settings, or use SMS alerts." });
-      const reg = await navigator.serviceWorker.ready;
-      const sub = (await reg.pushManager.getSubscription()) ?? (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(KEY!) }));
-      const res = await fetch("/api/push", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ subscription: sub.toJSON(), quarters: [quarter], lang: document.documentElement.lang === "fr" ? "fr" : "en" }),
-      });
-      if (!res.ok) throw new Error(((await res.json().catch(() => ({}))) as { error?: string }).error ?? "Could not turn alerts on.");
-      localStorage.setItem(STORE, quarter);
-      setState({ kind: "on", quarter });
-    } catch (e) {
-      setState({ kind: "error", message: !navigator.onLine ? (document.documentElement.lang === "fr" ? "Pas de connexion. Réessayez quand le réseau revient." : "No connection. Try again when the network is back.") : (e as Error).message || "Could not turn alerts on. Check your connection." });
-    }
+    const r = await subscribeAlerts(quarter, document.documentElement.lang === "fr" ? "fr" : "en");
+    setState(r.ok ? { kind: "on", quarter } : { kind: "error", message: r.message });
   };
 
   const turnOff = async () => {
@@ -83,12 +60,12 @@ export function AlertNotifications() {
       await fetch("/api/push", { method: "DELETE", headers: { "content-type": "application/json" }, body: JSON.stringify({ subscription: sub.toJSON() }) }).catch(() => {});
       await sub.unsubscribe().catch(() => {});
     }
-    localStorage.removeItem(STORE);
+    localStorage.removeItem(PUSH_STORE);
     setState({ kind: "off" });
   };
 
-  const name = (id: string) => QUARTERS.find((q) => q.id === id)?.name ?? id;
   const fr = useLang().lang === "fr";
+  const name = (id: string) => (id === "all" ? (fr ? "tout le Fako" : "all of Fako") : (QUARTERS.find((q) => q.id === id)?.name ?? id));
 
   return (
     <div className="rounded-2xl border border-mist/70 bg-white p-4 text-[0.88rem] leading-snug">
@@ -97,7 +74,13 @@ export function AlertNotifications() {
         <p className="mt-1 text-slate">
           {fr ? "Activées pour " : "On for "}
           <b className="text-charcoal">{name(state.quarter)}</b>.{" "}
-          {fr ? "Vous recevez une notification seulement quand une autorité approuve une alerte Vigilance ou Danger." : "You get a notification only when an authority approves a Watch or Danger alert."}{" "}
+          {state.quarter === "all"
+            ? fr
+              ? "Vous recevez chaque alerte approuvée par une autorité pour le Fako."
+              : "You get every alert an authority approves for Fako."
+            : fr
+              ? "Vous recevez une notification seulement quand une autorité approuve une alerte Vigilance ou Danger."
+              : "You get a notification only when an authority approves a Watch or Danger alert."}{" "}
           <button type="button" onClick={turnOff} className="font-semibold text-slate underline underline-offset-2 hover:text-charcoal">
             {fr ? "Désactiver" : "Turn off"}
           </button>
@@ -119,6 +102,7 @@ export function AlertNotifications() {
               onChange={(e) => setQuarter(e.target.value)}
               className="min-h-11 min-w-0 flex-1 rounded-xl border border-mist bg-paper px-3 text-charcoal"
             >
+              <option value="all">{fr ? "Tout le Fako (chaque alerte)" : "All of Fako (every alert)"}</option>
               {QUARTERS.map((q) => (
                 <option key={q.id} value={q.id}>
                   {q.name}, {q.town}

@@ -4,6 +4,8 @@ import { redirect } from "next/navigation";
 import { AlertBadge } from "@/components/app/alert-status";
 import { Navbar } from "@/components/navbar";
 import { AlertDecision } from "@/components/portal/forms";
+import { RaiseAlertForm } from "@/components/portal/raise-alert";
+import { QUARTERS } from "@/lib/map/quarters";
 import { PortalHeader } from "@/components/portal/portal-header";
 import { requireMember } from "@/lib/auth/dal";
 import { can } from "@/lib/auth/roles";
@@ -43,6 +45,7 @@ const DONE: Record<string, string> = {
   approve: "Approved and sent. The public status now shows this level.",
   hold: "Held. The reason is recorded in the audit log.",
   end: "Alert ended. The public status is back to Normal.",
+  raised: "Alert sent. The public status shows it and phones with alerts on are being notified.",
 };
 
 export default async function AlertsPage({ searchParams }: { searchParams: Promise<{ done?: string }> }) {
@@ -104,6 +107,21 @@ export default async function AlertsPage({ searchParams }: { searchParams: Promi
                 </div>
               )}
             </div>
+
+            {decide && (
+              <details className="group rounded-[1.5rem] border border-mist/60 bg-white p-5 shadow-[0_14px_40px_-30px_rgb(34_42_94/0.6)] md:p-6">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-3">
+                  <span>
+                    <span className="block font-display text-[1.4rem] text-charcoal">Raise an alert now</span>
+                    <span className="block text-[0.88rem] text-slate">When a reliable body has confirmed a danger, send it to everyone without waiting for the engine.</span>
+                  </span>
+                  <span aria-hidden="true" className="text-2xl text-slate transition-transform group-open:rotate-45">+</span>
+                </summary>
+                <div className="mt-5 border-t border-mist/60 pt-5">
+                  <RaiseAlertForm quarters={QUARTERS.map((q) => ({ id: q.id, name: q.name, town: q.town }))} />
+                </div>
+              </details>
+            )}
 
             <div>
               <h2 className="font-display text-[1.7rem] text-charcoal">Waiting for a decision</h2>

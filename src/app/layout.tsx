@@ -2,6 +2,8 @@ import type { Metadata, Viewport } from "next";
 import { Gloock, Urbanist } from "next/font/google";
 import { ServiceWorker } from "@/components/app/service-worker";
 import { InstallApp } from "@/components/app/install-app";
+import { NdemiChat } from "@/components/ai/ndemi-chat";
+import { AppAlertsPrompt } from "@/components/app/app-alerts-prompt";
 import { SITE } from "@/lib/constants";
 import { LangProvider } from "@/lib/i18n/client";
 import { getLang } from "@/lib/i18n/server";
@@ -67,6 +69,8 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
           {children}
           <ServiceWorker />
           <InstallApp />
+          <AppAlertsPrompt />
+          <NdemiChat />
         </LangProvider>
       </body>
     </html>
