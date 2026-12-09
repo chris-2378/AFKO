@@ -11,11 +11,15 @@ const KEY = "afko-last-online";
  * the information on screen was last fetched. Rendered inside the navbar.
  */
 export function OfflineBanner() {
-  const online = useOnline();
+  const connected = useOnline();
   const { lang } = useLang();
+  // ?saved=1: the saved copy, because the latest data could not be loaded (see LoadError)
+  const savedCopy = useSyncExternalStore(noSubscribe, isSavedCopy, () => false);
+  const online = connected && !savedCopy;
 
   useEffect(() => {
-    if (online) localStorage.setItem(KEY, new Date().toISOString());
+    // a page that could not load its data does not count as fresh information
+    if (online && !document.querySelector("[data-afko-load-error]")) localStorage.setItem(KEY, new Date().toISOString());
     // lets the page push its content below the taller header (globals.css)
     document.documentElement.toggleAttribute("data-offline", !online);
   }, [online]);
@@ -54,11 +58,17 @@ export function OfflineBanner() {
       {fr
         ? `Hors ligne : informations de ${label}. Les nouveaux signalements sont enregistrés et partiront automatiquement.`
         : `Offline: showing information from ${label}. New reports are saved and will send automatically.`}
+      {savedCopy && (
+        <a href={location.pathname} className="ml-2 underline underline-offset-2">
+          {fr ? "Réessayer" : "Check again"}
+        </a>
+      )}
     </div>
   );
 }
 
 const noSubscribe = () => () => {};
+const isSavedCopy = () => new URLSearchParams(location.search).has("saved");
 function isSlowNetwork() {
   if (sessionStorage.getItem("afko-lite-dismissed")) return false;
   const c = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;

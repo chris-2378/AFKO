@@ -1,5 +1,8 @@
 /* AFKO service worker: keeps the public app usable with no connection (FR-OFF-01, FR-OFF-05).
  * - Pages: network first; offline, the saved copy in the visitor's language (English or French).
+ *   With no connection, or when the server answers but cannot reach the database (an app
+ *   installed from a server on this computer), the saved copy is shown, and a page that
+ *   could not load its data never replaces a good saved copy.
  * - The main public pages are saved in both languages when the app is first opened,
  *   with the scripts and styles they need, so they work offline even if never visited.
  * - Build assets and images: cache first.
@@ -27,6 +30,7 @@ async function savePage(cache, path, lang) {
   const res = await fetch(path === "/lite" ? `/lite?lang=${lang}` : path, { headers: { "x-afko-lang": lang }, credentials: "same-origin" });
   if (!res.ok) return;
   const html = await res.clone().text();
+  if (html.includes("data-afko-load-error")) return; // database out of reach: keep the copy we have
   await cache.put(pageKey(path, lang), res);
   const assets = [...new Set(html.match(/\/_next\/static\/[^"'\s)\\]+/g) || [])];
   // one size of each picture the page shows (offline, any saved size is used: see imageFallback)
@@ -72,7 +76,10 @@ self.addEventListener("message", (event) => {
   }
   // "is this page saved in this language?" (used when switching language offline)
   if (d.type === "HAS" && event.ports[0]) {
-    event.waitUntil(caches.match(pageKey(d.path, d.lang)).then((hit) => event.ports[0].postMessage(!!hit)));
+    const langs = d.anyLang ? [d.lang, d.lang === "fr" ? "en" : "fr"] : [d.lang];
+    event.waitUntil(
+      Promise.all(langs.map((l) => caches.match(pageKey(d.path, l)))).then((hits) => event.ports[0].postMessage(hits.some(Boolean))),
+    );
   }
   // save everything again (after the visitor changes language online, for example)
   if (d.type === "REFRESH") event.waitUntil(saveAll());
@@ -133,33 +140,42 @@ self.addEventListener("fetch", (event) => {
 
   if (req.mode === "navigate") {
     const portal = url.pathname.startsWith("/portal") || url.pathname.startsWith("/auth");
-    event.respondWith(
-      fetch(req)
-        .then((res) => {
-          // public pages only: portal pages hold signed-in data and are never stored
-          if (res.ok && !portal && res.headers.get("content-type")?.includes("text/html")) {
-            const copy = res.clone();
-            event.waitUntil(
-              res.clone().text().then(async (html) => {
-                const lang = langOf(html) || (await currentLang());
-                return caches.open(CACHE).then((c) => c.put(pageKey(url.pathname, lang), copy));
-              }),
-            );
-          }
-          return res;
-        })
-        .catch(async () => {
-          const lang = url.searchParams.get("lang") || (await currentLang());
-          const other = lang === "fr" ? "en" : "fr";
-          return (
-            (await caches.match(pageKey(url.pathname, lang))) ||
-            (await caches.match(pageKey(url.pathname, other))) ||
-            (await caches.match(pageKey("/report", lang))) ||
-            (await caches.match(pageKey("/", lang))) ||
-            Response.error()
+    const langWanted = async () => url.searchParams.get("lang") || (await currentLang());
+    // the saved copy of this page, in the visitor's language or the other one
+    const saved = async () => {
+      const lang = await langWanted();
+      return (await caches.match(pageKey(url.pathname, lang))) || (await caches.match(pageKey(url.pathname, lang === "fr" ? "en" : "fr")));
+    };
+    const fallback = async () => {
+      const lang = await langWanted();
+      return (await saved()) || (await caches.match(pageKey("/report", lang))) || (await caches.match(pageKey("/", lang))) || Response.error();
+    };
+    const network = () =>
+      fetch(req).then((res) => {
+        // public pages only: portal pages hold signed-in data and are never stored
+        if (res.ok && !portal && res.headers.get("content-type")?.includes("text/html")) {
+          const copy = res.clone();
+          event.waitUntil(
+            res.clone().text().then(async (html) => {
+              // the server answered but could not reach the database (no internet behind it):
+              // never replace a good saved copy with that error page
+              if (html.includes("data-afko-load-error")) return;
+              const lang = langOf(html) || (await currentLang());
+              return caches.open(CACHE).then((c) => c.put(pageKey(url.pathname, lang), copy));
+            }),
           );
-        }),
-    );
+        }
+        return res;
+      });
+
+    // ?saved=1: the page asked for its saved copy (it could not load fresh data)
+    // device says it has no connection: the saved copy at once, even if a server
+    // on this computer would still answer (an app installed from localhost)
+    if (!portal && (url.searchParams.has("saved") || self.navigator.onLine === false)) {
+      event.respondWith(saved().then((hit) => hit || network().catch(fallback)));
+      return;
+    }
+    event.respondWith(network().catch(fallback));
     return;
   }
 
